@@ -1,0 +1,47 @@
+# Local sandbox only. Every password in this file is a throwaway development value.
+name: ledgerly
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready')"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
+x-env: &env
+  DJANGO_SECRET_KEY: local-development-only-not-a-real-secret-key
+  DJANGO_ALLOWED_HOSTS: "*"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  core:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: core }
+    command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://core:core@postgres:5432/core
+    ports: ["127.0.0.1:8001:8000"]
+
+volumes:
+  postgres-data:
