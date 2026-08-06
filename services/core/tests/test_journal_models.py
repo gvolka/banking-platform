@@ -3,8 +3,10 @@ import uuid
 import pytest
 from django.db import IntegrityError, transaction
 from ledger.models import JournalEntry, Posting
+from ledger.services.accounts import system_account
+from ledger.services.journal import reverse_journal
 
-from tests.helpers import customer_account
+from tests.helpers import customer_account, move
 
 pytestmark = pytest.mark.django_db
 
@@ -29,7 +31,7 @@ def test_a_posting_can_not_be_zero():
 
 
 def test_an_entry_can_only_be_reversed_once():
-    original = entry()
-    entry(type="reversal", reverses=original)
+    original = move(system_account("suspense", "GBP"), customer_account(), 100)
+    reverse_journal(entry=original, idem_key="r")
     with pytest.raises(IntegrityError), transaction.atomic():
         entry(type="reversal", reverses=original)
