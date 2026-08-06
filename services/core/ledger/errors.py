@@ -11,3 +11,21 @@ class AccountNotActive(DomainError):
     status_code = 409
     default_code = "account_not_active"
     default_detail = "This account can't be used for that."
+
+
+class InvalidJournal(DomainError):
+    status_code = 422
+    default_code = "invalid_journal"
+    default_detail = "The postings are not a valid journal entry."
+
+
+class IdempotencyConflict(DomainError):
+    status_code = 409
+    default_code = "idempotency_conflict"
+    default_detail = "This key was already used for a different request."
+
+
+class AlreadyReversed(DomainError):
+    status_code = 409
+    default_code = "already_reversed"
+    default_detail = "This entry has already been reversed."
