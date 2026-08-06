@@ -67,3 +67,59 @@ class Account(models.Model):
 
     def __str__(self):
         return f"{self.name} {self.currency} {self.account_number}"
+
+
+class JournalEntry(models.Model):
+    """One money movement. Its postings always sum to zero, so money only ever moves."""
+
+    class Type(models.TextChoices):
+        TRANSFER = "transfer"
+        TOPUP = "topup"
+        FX = "fx"
+        FEE = "fee"
+        ADJUSTMENT = "adjustment"
+        REVERSAL = "reversal"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idem_key = models.CharField(max_length=100, unique=True)
+    request_hash = models.CharField(max_length=64)
+    type = models.CharField(max_length=12, choices=Type)
+    description = models.CharField(max_length=140, blank=True)
+    # One-to-one, so the database itself refuses to reverse the same entry twice.
+    reverses = models.OneToOneField(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversed_by"
+    )
+    posted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "journal entries"
+        constraints = [
+            models.CheckConstraint(
+                name="only_reversals_point_back",
+                condition=Q(type="reversal", reverses__isnull=False)
+                | (~Q(type="reversal") & Q(reverses__isnull=True)),
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.type} {self.id}"
+
+
+class Posting(models.Model):
+    """One side of an entry. Positive is money in, negative is money out, in pence or cents."""
+
+    journal = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="postings")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="postings")
+    amount_minor = models.BigIntegerField()
+    currency = models.CharField(max_length=3, choices=Currency)
+    description = models.CharField(max_length=140, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "-id"], name="posting_account_newest")]
+        constraints = [
+            models.CheckConstraint(name="posting_not_zero", condition=~Q(amount_minor=0))
+        ]
+
+    def __str__(self):
+        return f"{self.amount_minor} {self.currency}"
