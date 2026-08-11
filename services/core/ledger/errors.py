@@ -29,3 +29,9 @@ class AlreadyReversed(DomainError):
     status_code = 409
     default_code = "already_reversed"
     default_detail = "This entry has already been reversed."
+
+
+class InsufficientFunds(DomainError):
+    status_code = 409
+    default_code = "insufficient_funds"
+    default_detail = "There isn't enough money in this account."

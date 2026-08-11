@@ -123,3 +123,35 @@ class Posting(models.Model):
 
     def __str__(self):
         return f"{self.amount_minor} {self.currency}"
+
+
+class AccountBalance(models.Model):
+    """The running balance, updated in the same transaction as the postings it sums up.
+
+    This is the row that gets locked when money moves. It is only a cache: the postings are
+    the truth, and reconciliation checks the two still agree.
+    """
+
+    account = models.OneToOneField(
+        Account, primary_key=True, on_delete=models.PROTECT, related_name="balance"
+    )
+    ledger_minor = models.BigIntegerField(default=0)
+    # Only the bank's own accounts may go below zero.
+    allow_negative = models.BooleanField(default=False)
+    version = models.PositiveBigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                name="no_overdraft",
+                condition=Q(allow_negative=True) | Q(ledger_minor__gte=0),
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.ledger_minor}"
+
+    @property
+    def available_minor(self):
+        return self.ledger_minor

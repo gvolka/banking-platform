@@ -10,9 +10,11 @@ from ledger.errors import (
     AccountNotFound,
     AlreadyReversed,
     IdempotencyConflict,
+    InsufficientFunds,
     InvalidJournal,
 )
 from ledger.models import Account, JournalEntry, Posting
+from ledger.services.accounts import lock_balances
 
 
 @dataclass(frozen=True)
@@ -47,7 +49,8 @@ def post_journal(*, idem_key, type, lines, description="", reverses=None):
                 raise IdempotencyConflict() from None
             return existing, False
 
-        accounts = _accounts_for(lines)
+        balances = _lock(lines)
+        accounts = {account_id: balance.account for account_id, balance in balances.items()}
         _check_balanced(lines, accounts)
         _check_usable(entry, lines, accounts)
         Posting.objects.bulk_create(
@@ -60,6 +63,7 @@ def post_journal(*, idem_key, type, lines, description="", reverses=None):
             )
             for line in lines
         )
+        _apply(lines, balances)
         return entry, True
 
 
@@ -85,15 +89,12 @@ def _hash(type, lines, description, reverses):
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
-def _accounts_for(lines):
-    accounts = {
-        str(account.id): account
-        for account in Account.objects.filter(id__in={line.account_id for line in lines})
-    }
+def _lock(lines):
+    balances = lock_balances(line.account_id for line in lines)
     for line in lines:
-        if line.account_id not in accounts:
+        if line.account_id not in balances:
             raise AccountNotFound(account_id=line.account_id)
-    return accounts
+    return balances
 
 
 def _check_balanced(lines, accounts):
@@ -122,3 +123,13 @@ def _check_usable(entry, lines, accounts):
         )
         if blocked:
             raise AccountNotActive(account_id=line.account_id, status=status)
+
+
+def _apply(lines, balances):
+    for line in lines:
+        balances[line.account_id].ledger_minor += line.amount_minor
+    for balance in balances.values():
+        if balance.available_minor < 0 and not balance.allow_negative:
+            raise InsufficientFunds(account_id=str(balance.account_id))
+        balance.version += 1
+        balance.save()
