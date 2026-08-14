@@ -1,0 +1,65 @@
+"""Endpoints for the other services. Core is the only one that may change a balance,
+so everything that moves money comes through here."""
+
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from ledgerly_common.service_auth import InternalAPI
+from rest_framework import status
+from rest_framework.generics import RetrieveAPIView
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from ledger.models import Account, JournalEntry
+from ledger.serializers import (
+    AccountSerializer,
+    JournalSerializer,
+    OpenAccountSerializer,
+    PostJournalSerializer,
+    ReverseJournalSerializer,
+)
+from ledger.services.accounts import open_account
+from ledger.services.journal import Line, post_journal, reverse_journal
+
+
+def validated(serializer_class, request):
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def journal_response(entry, created):
+    code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return Response(JournalSerializer(entry).data, status=code)
+
+
+class AccountsView(InternalAPI, APIView):
+    @extend_schema(request=OpenAccountSerializer, responses={201: AccountSerializer})
+    def post(self, request):
+        account = open_account(**validated(OpenAccountSerializer, request))
+        return Response(AccountSerializer(account).data, status=status.HTTP_201_CREATED)
+
+
+class AccountView(InternalAPI, RetrieveAPIView):
+    queryset = Account.objects.select_related("balance")
+    serializer_class = AccountSerializer
+
+
+class JournalsView(InternalAPI, APIView):
+    @extend_schema(request=PostJournalSerializer, responses={201: JournalSerializer})
+    def post(self, request):
+        data = validated(PostJournalSerializer, request)
+        lines = [Line(**line) for line in data.pop("lines")]
+        return journal_response(*post_journal(lines=lines, **data))
+
+
+class JournalView(InternalAPI, RetrieveAPIView):
+    queryset = JournalEntry.objects.prefetch_related("postings")
+    serializer_class = JournalSerializer
+
+
+class ReverseJournalView(InternalAPI, APIView):
+    @extend_schema(request=ReverseJournalSerializer, responses={201: JournalSerializer})
+    def post(self, request, pk):
+        entry = get_object_or_404(JournalEntry, pk=pk)
+        data = validated(ReverseJournalSerializer, request)
+        return journal_response(*reverse_journal(entry=entry, **data))

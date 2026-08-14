@@ -10,6 +10,7 @@ dependencies = [
     "drf-spectacular",
     "gunicorn",
     "psycopg[binary]",
+    "pyjwt[crypto]",
 ]
 
 [build-system]

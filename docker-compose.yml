@@ -15,6 +15,7 @@ x-service: &service
 x-env: &env
   DJANGO_SECRET_KEY: local-development-only-not-a-real-secret-key
   DJANGO_ALLOWED_HOSTS: "*"
+  INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
 
 services:
   postgres:

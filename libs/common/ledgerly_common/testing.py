@@ -6,6 +6,7 @@ import os
 import pytest
 
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-that-is-long-enough")
+os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-only-internal-secret-long-enough")
 os.environ.setdefault("DATABASE_URL", "postgres://test:test@localhost:5432/test")
 
 
@@ -35,6 +36,18 @@ def api():
     from rest_framework.test import APIClient
 
     return APIClient()
+
+
+@pytest.fixture
+def service_api(settings):
+    """A client that calls this service the way another Ledgerly service would."""
+    from rest_framework.test import APIClient
+
+    from ledgerly_common.service_auth import service_headers
+
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=service_headers(settings.SERVICE_NAME)["Authorization"])
+    return client
 
 
 @pytest.fixture(scope="session")
