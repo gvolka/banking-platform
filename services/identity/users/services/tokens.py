@@ -1,0 +1,70 @@
+from contextlib import suppress
+
+from django.db import transaction
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from users.errors import SessionExpired
+from users.models import User
+
+
+def start_session(user):
+    return _pair(RefreshToken.for_user(user), user)
+
+
+def refresh_session(raw):
+    """Swap a refresh token for a new pair. Each one works once.
+
+    If a used token turns up again then someone has a copy of it. We can't tell the thief
+    from the customer, so everybody holding a token for this user has to log in again.
+    """
+    with transaction.atomic():
+        claims = _claims(raw)
+        outstanding = OutstandingToken.objects.select_for_update().filter(jti=claims["jti"]).first()
+        user = User.objects.filter(id=claims["sub"], is_active=True).first()
+        if outstanding is None or user is None:
+            raise SessionExpired()
+        reused = BlacklistedToken.objects.filter(token=outstanding).exists()
+        if reused:
+            end_all_sessions(user)
+        else:
+            BlacklistedToken.objects.create(token=outstanding)
+            pair = _pair(RefreshToken.for_user(user), user)
+    # Raised outside the transaction, or it would undo the logouts
+    if reused:
+        raise SessionExpired()
+    return pair
+
+
+def end_session(raw):
+    with suppress(TokenError):  # it may be over already
+        RefreshToken(raw).blacklist()
+
+
+def end_all_sessions(user):
+    live = OutstandingToken.objects.filter(user=user, blacklistedtoken=None)
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in live], ignore_conflicts=True
+    )
+
+
+class _MaybeUsedToken(RefreshToken):
+    """Checks the signature, expiry and type, but lets a used token through."""
+
+    def check_blacklist(self):
+        pass
+
+
+def _claims(raw):
+    try:
+        return _MaybeUsedToken(raw).payload
+    except TokenError:
+        raise SessionExpired() from None
+
+
+def _pair(refresh, user):
+    access = refresh.access_token
+    # Read from the user every time, so a change takes effect at the next refresh
+    access["role"] = user.role
+    return {"access": str(access), "refresh": str(refresh)}

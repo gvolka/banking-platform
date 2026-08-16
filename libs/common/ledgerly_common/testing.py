@@ -5,6 +5,13 @@ import os
 
 import pytest
 
+from ledgerly_common.devkeys import make_key_pair
+
+# File settings take precedence over the temporary keys used by the test signer.
+os.environ.pop("JWT_PRIVATE_KEY_FILE", None)
+os.environ.pop("JWT_PUBLIC_KEY_FILE", None)
+PRIVATE_KEY, PUBLIC_KEY = make_key_pair()
+os.environ["JWT_PRIVATE_KEY"], os.environ["JWT_PUBLIC_KEY"] = PRIVATE_KEY, PUBLIC_KEY
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-that-is-long-enough")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-only-internal-secret-long-enough")
 os.environ.setdefault("DATABASE_URL", "postgres://test:test@localhost:5432/test")

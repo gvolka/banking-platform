@@ -6,6 +6,10 @@ x-service: &service
   depends_on:
     postgres:
       condition: service_healthy
+    keygen:
+      condition: service_completed_successfully
+  volumes:
+    - jwt-public:/keys/public:ro
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready')"]
     interval: 5s
@@ -13,6 +17,7 @@ x-service: &service
     retries: 20
 
 x-env: &env
+  JWT_PUBLIC_KEY_FILE: /keys/public/jwt.pub.pem
   DJANGO_SECRET_KEY: local-development-only-not-a-real-secret-key
   DJANGO_ALLOWED_HOSTS: "*"
   INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
@@ -32,6 +37,18 @@ services:
       timeout: 3s
       retries: 30
 
+  # Makes the token signing keys on first run. Only Identity can see the private one.
+  keygen:
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: identity }
+    user: root
+    command: python -m ledgerly_common.devkeys /keys/private /keys/public
+    volumes:
+      - jwt-private:/keys/private
+      - jwt-public:/keys/public
+
   identity:
     <<: *service
     build:
@@ -42,6 +59,10 @@ services:
     environment:
       <<: *env
       DATABASE_URL: postgres://identity:identity@postgres:5432/identity
+      JWT_PRIVATE_KEY_FILE: /keys/private/jwt.pem
+    volumes:
+      - jwt-private:/keys/private:ro
+      - jwt-public:/keys/public:ro
     ports: ["127.0.0.1:8002:8000"]
 
   core:
@@ -58,3 +79,5 @@ services:
 
 volumes:
   postgres-data:
+  jwt-private:
+  jwt-public:

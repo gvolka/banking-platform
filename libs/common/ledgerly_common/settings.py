@@ -1,12 +1,22 @@
 """Settings every service starts from. A service's own settings.py imports * from here."""
 
+from datetime import timedelta
+from pathlib import Path
+
 import environ
 
 env = environ.Env()
 
+
+def secret(name, **options):
+    """Read NAME, or the file that NAME_FILE points to, which is how secrets get mounted."""
+    path = env.str(f"{name}_FILE", default="")
+    return Path(path).read_text().strip() if path else env.str(name, **options)
+
+
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 # No default on purpose: a service must refuse to start without a real secret.
-SECRET_KEY = env.str("DJANGO_SECRET_KEY")
+SECRET_KEY = secret("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 COMMON_APPS = [
@@ -38,7 +48,19 @@ DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Shared by the services so they can recognise each other. Never leaves the private network.
-INTERNAL_SERVICE_SECRET = env.str("INTERNAL_SERVICE_SECRET")
+INTERNAL_SERVICE_SECRET = secret("INTERNAL_SERVICE_SECRET")
+
+SIMPLE_JWT = {
+    "ALGORITHM": "RS256",
+    "VERIFYING_KEY": secret("JWT_PUBLIC_KEY"),
+    "SIGNING_KEY": None,  # only Identity sets this
+    "ISSUER": "ledgerly-identity",
+    "AUDIENCE": "ledgerly",
+    "USER_ID_CLAIM": "sub",
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "TOKEN_USER_CLASS": "ledgerly_common.user_auth.Principal",
+}
 
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "UTC"
@@ -51,7 +73,9 @@ X_FRAME_OPTIONS = "DENY"
 REST_FRAMEWORK = {
     # Closed by default: a view has to opt out of authentication, never in to it.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTStatelessUserAuthentication"
+    ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
