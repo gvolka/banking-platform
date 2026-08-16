@@ -16,8 +16,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
       - run: uv sync --locked --all-packages
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [core]
+        service: [core, identity]
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -36,8 +36,8 @@ jobs:
       INTERNAL_SERVICE_SECRET: ci-only-internal-secret-long-enough
       DATABASE_URL: postgres://unused:unused@localhost/unused
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
       - run: uv sync --locked --all-packages
       - name: Models and migrations agree
         run: uv run python manage.py makemigrations --check --dry-run
@@ -47,5 +47,5 @@ jobs:
   images:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker compose build

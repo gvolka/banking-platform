@@ -32,6 +32,18 @@ services:
       timeout: 3s
       retries: 30
 
+  identity:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: identity }
+    command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://identity:identity@postgres:5432/identity
+    ports: ["127.0.0.1:8002:8000"]
+
   core:
     <<: *service
     build:

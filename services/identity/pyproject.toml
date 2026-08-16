@@ -1,0 +1,20 @@
+[project]
+name = "ledgerly-identity"
+version = "0.1.0"
+description = "Identity: sign-up, login, MFA and KYC"
+requires-python = ">=3.13"
+dependencies = [
+    "ledgerly-common",
+    "argon2-cffi",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ledgerly-common = { workspace = true }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+addopts = "-p ledgerly_common.testing -q"
+pythonpath = ["."]
