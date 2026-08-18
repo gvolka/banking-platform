@@ -8,13 +8,20 @@ from rest_framework.views import APIView
 from users.errors import LoginFailed, SessionExpired
 from users.models import User
 from users.serializers import (
+    AccessSerializer,
+    CodeSerializer,
+    DisableMfaSerializer,
+    EnrolmentSerializer,
+    LoginResultSerializer,
     LoginSerializer,
+    MfaEnabledSerializer,
+    MfaLoginSerializer,
     RefreshSerializer,
     SignUpSerializer,
     TokensSerializer,
     UserSerializer,
 )
-from users.services import tokens
+from users.services import mfa, tokens
 
 
 def validated(serializer_class, request):
@@ -35,12 +42,26 @@ class SignUpView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
 
-    @extend_schema(request=LoginSerializer, responses=TokensSerializer)
+    @extend_schema(request=LoginSerializer, responses=LoginResultSerializer)
     def post(self, request):
         user = authenticate(request, **validated(LoginSerializer, request))
         if user is None:
             raise LoginFailed()
-        return Response(tokens.start_session(user))
+        if mfa.is_enabled(user):
+            mfa_token = str(tokens.MfaToken.for_user(user))
+            return Response({"mfa_required": True, "mfa_token": mfa_token})
+        return Response({"mfa_required": False, **tokens.start_session(user)})
+
+
+class MfaLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=MfaLoginSerializer, responses=TokensSerializer)
+    def post(self, request):
+        data = validated(MfaLoginSerializer, request)
+        user = tokens.user_from_mfa_token(data["mfa_token"])
+        mfa.check(user, data["code"])
+        return Response(tokens.start_session(user, mfa=True))
 
 
 class RefreshView(APIView):
@@ -74,3 +95,38 @@ class MeView(CurrentUserAPI, APIView):
     @extend_schema(responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(self.current_user()).data)
+
+
+class StepUpView(CurrentUserAPI, APIView):
+    """Type a fresh code mid-session, to approve something sensitive like a large payment."""
+
+    @extend_schema(request=CodeSerializer, responses=AccessSerializer)
+    def post(self, request):
+        user = self.current_user()
+        mfa.check(user, validated(CodeSerializer, request)["code"])
+        return Response({"access": tokens.confirm_mfa(user)})
+
+
+class EnrolMfaView(CurrentUserAPI, APIView):
+    @extend_schema(request=None, responses=EnrolmentSerializer)
+    def post(self, request):
+        return Response(mfa.enrol(self.current_user()))
+
+
+class ConfirmMfaView(CurrentUserAPI, APIView):
+    @extend_schema(request=CodeSerializer, responses=MfaEnabledSerializer)
+    def post(self, request):
+        user = self.current_user()
+        backup_codes = mfa.confirm(user, validated(CodeSerializer, request)["code"])
+        return Response({"backup_codes": backup_codes, "access": tokens.confirm_mfa(user)})
+
+
+class DisableMfaView(CurrentUserAPI, APIView):
+    @extend_schema(request=DisableMfaSerializer, responses={204: None})
+    def post(self, request):
+        user, data = self.current_user(), validated(DisableMfaSerializer, request)
+        if not user.check_password(data["password"]):
+            raise LoginFailed("The password is wrong.")
+        mfa.check(user, data["code"])
+        mfa.disable(user)
+        return Response(status=status.HTTP_204_NO_CONTENT)

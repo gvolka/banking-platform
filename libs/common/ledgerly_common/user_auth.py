@@ -4,6 +4,8 @@ Identity signs them with a private key. Every service holds only the public key,
 them can check a token but none of them could make one.
 """
 
+import time
+
 from rest_framework.permissions import BasePermission
 from rest_framework_simplejwt.models import TokenUser
 
@@ -19,6 +21,15 @@ class Principal(TokenUser):
     def role(self):
         return self.token.get("role", "")
 
+    @property
+    def used_mfa(self):
+        """Whether this session began with a one-time code as well as the password."""
+        return bool(self.token.get("mfa"))
+
+    def confirmed_mfa_within(self, seconds):
+        """Whether they typed a one-time code very recently. For payments that need it."""
+        return time.time() - self.token.get("mfa_at", 0) <= seconds
+
     def __str__(self):
         return self.customer_id
 
@@ -29,5 +40,10 @@ class IsCustomer(BasePermission):
 
 
 class IsAdmin(BasePermission):
+    """Staff only, and only in a session that used MFA."""
+
+    message = "This needs an admin who logged in with a one-time code."
+
     def has_permission(self, request, view):
-        return isinstance(request.user, Principal) and request.user.role == "admin"
+        user = request.user
+        return isinstance(user, Principal) and user.role == "admin" and user.used_mfa

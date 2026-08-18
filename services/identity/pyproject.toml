@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "ledgerly-common",
     "argon2-cffi",
+    "django-otp",
 ]
 
 [tool.uv]

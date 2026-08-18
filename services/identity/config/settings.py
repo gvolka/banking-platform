@@ -1,10 +1,19 @@
 from ledgerly_common.settings import *
 
 SERVICE_NAME = "identity"
-INSTALLED_APPS = [*COMMON_APPS, "rest_framework_simplejwt.token_blacklist", "users"]
+INSTALLED_APPS = [
+    *COMMON_APPS,
+    "rest_framework_simplejwt.token_blacklist",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
+    "users",
+]
 SPECTACULAR_SETTINGS |= {"TITLE": "Ledgerly Identity API"}
 
 SIMPLE_JWT |= {"SIGNING_KEY": secret("JWT_PRIVATE_KEY")}
+
+OTP_TOTP_ISSUER = "Ledgerly"
 
 AUTH_USER_MODEL = "users.User"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]

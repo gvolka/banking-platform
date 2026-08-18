@@ -8,6 +8,18 @@ class LoginFailed(DomainError):
     default_detail = "The email or password is wrong."
 
 
+class WrongCode(DomainError):
+    status_code = 401
+    default_code = "wrong_code"
+    default_detail = "That code isn't right, or it has already been used."
+
+
+class MfaAlreadyOn(DomainError):
+    status_code = 409
+    default_code = "mfa_already_on"
+    default_detail = "Two-step login is already on."
+
+
 class SessionExpired(DomainError):
     status_code = 401
     default_code = "session_expired"
