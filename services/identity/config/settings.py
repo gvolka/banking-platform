@@ -16,6 +16,7 @@ SIMPLE_JWT |= {"SIGNING_KEY": secret("JWT_PRIVATE_KEY")}
 OTP_TOTP_ISSUER = "Ledgerly"
 
 AUTH_USER_MODEL = "users.User"
+PASSWORD_RESET_TIMEOUT = 60 * 60
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}", "OPTIONS": options}

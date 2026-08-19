@@ -62,6 +62,15 @@ SIMPLE_JWT = {
     "TOKEN_USER_CLASS": "ledgerly_common.user_auth.Principal",
 }
 
+EMAIL_HOST = env.str("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = secret("EMAIL_HOST_PASSWORD", default="")
+EMAIL_TIMEOUT = 5
+DEFAULT_FROM_EMAIL = "Ledgerly <no-reply@ledgerly.test>"
+WEB_URL = env.str("WEB_URL", default="http://localhost:8080")
+
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "UTC"
 USE_TZ = True

@@ -6,6 +6,13 @@ from users.models import User
 from users.services import mfa
 
 
+def check_password_strength(password, user, field):
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError({field: list(error.messages)}) from error
+
+
 class SignUpSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
@@ -17,16 +24,28 @@ class SignUpSerializer(serializers.Serializer):
         return email
 
     def validate(self, data):
-        try:
-            validate_password(data["password"], user=User(email=data["email"]))
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({"password": list(error.messages)}) from error
+        check_password_strength(data["password"], User(email=data["email"]), "password")
         return data
 
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    uid = serializers.UUIDField()
+    token = serializers.CharField(max_length=200)
+    new_password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
 
 
 class RefreshSerializer(serializers.Serializer):

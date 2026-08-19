@@ -9,19 +9,22 @@ from users.errors import LoginFailed, SessionExpired
 from users.models import User
 from users.serializers import (
     AccessSerializer,
+    ChangePasswordSerializer,
     CodeSerializer,
     DisableMfaSerializer,
     EnrolmentSerializer,
+    ForgotPasswordSerializer,
     LoginResultSerializer,
     LoginSerializer,
     MfaEnabledSerializer,
     MfaLoginSerializer,
     RefreshSerializer,
+    ResetPasswordSerializer,
     SignUpSerializer,
     TokensSerializer,
     UserSerializer,
 )
-from users.services import mfa, tokens
+from users.services import mfa, passwords, tokens
 from users.throttles import LoginPerEmail, LoginPerIP
 
 
@@ -133,4 +136,35 @@ class DisableMfaView(CurrentUserAPI, APIView):
             raise LoginFailed("The password is wrong.")
         mfa.check(user, data["code"])
         mfa.disable(user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginPerIP, LoginPerEmail]
+
+    @extend_schema(request=ForgotPasswordSerializer, responses={202: None})
+    def post(self, request):
+        """Always answers the same, so it can't be used to find out who banks here."""
+        passwords.send_reset_link(validated(ForgotPasswordSerializer, request)["email"])
+        return Response(status=status.HTTP_202_ACCEPTED)
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginPerIP]
+
+    @extend_schema(request=ResetPasswordSerializer, responses={204: None})
+    def post(self, request):
+        passwords.reset(**validated(ResetPasswordSerializer, request))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ChangePasswordView(CurrentUserAPI, APIView):
+    @extend_schema(request=ChangePasswordSerializer, responses={204: None})
+    def post(self, request):
+        user, data = self.current_user(), validated(ChangePasswordSerializer, request)
+        if not user.check_password(data["current_password"]):
+            raise LoginFailed("The current password is wrong.")
+        passwords.change(user, data["new_password"])
         return Response(status=status.HTTP_204_NO_CONTENT)

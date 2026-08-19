@@ -20,6 +20,12 @@ class MfaAlreadyOn(DomainError):
     default_detail = "Two-step login is already on."
 
 
+class ResetLinkExpired(DomainError):
+    status_code = 400
+    default_code = "reset_link_expired"
+    default_detail = "This link has expired or was already used."
+
+
 class SessionExpired(DomainError):
     status_code = 401
     default_code = "session_expired"
