@@ -12,6 +12,7 @@ dependencies = [
     "gunicorn",
     "psycopg[binary]",
     "pyjwt[crypto]",
+    "redis",
 ]
 
 [build-system]

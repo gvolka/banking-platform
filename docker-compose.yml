@@ -6,6 +6,8 @@ x-service: &service
   depends_on:
     postgres:
       condition: service_healthy
+    redis:
+      condition: service_healthy
     keygen:
       condition: service_completed_successfully
   volumes:
@@ -20,6 +22,7 @@ x-env: &env
   JWT_PUBLIC_KEY_FILE: /keys/public/jwt.pub.pem
   DJANGO_SECRET_KEY: local-development-only-not-a-real-secret-key
   DJANGO_ALLOWED_HOSTS: "*"
+  REDIS_URL: redis://redis:6379/0
   INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
 
 services:
@@ -33,6 +36,15 @@ services:
     ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --save "" --maxmemory 128mb --maxmemory-policy volatile-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 3s
       retries: 30

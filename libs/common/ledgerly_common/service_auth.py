@@ -64,6 +64,7 @@ class InternalAPI:
 
     authentication_classes = [ServiceAuthentication]
     permission_classes = [IsService]
+    throttle_classes = []
 
 
 class ServiceAuthScheme(OpenApiAuthenticationExtension):

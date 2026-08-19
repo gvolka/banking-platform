@@ -8,7 +8,7 @@ import secrets
 from base64 import b32encode
 
 from django.db import transaction
-from django_otp import match_token, user_has_device
+from django_otp import user_has_device, verify_token
 from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -22,7 +22,9 @@ def is_enabled(user):
 
 
 def check(user, code):
-    if match_token(user, code) is None:
+    kind = TOTPDevice if len(code) == 6 else StaticDevice
+    device = kind.objects.filter(user=user, confirmed=True).first()
+    if device is None or verify_token(user, device.persistent_id, code) is None:
         raise WrongCode()
 
 

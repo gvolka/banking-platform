@@ -70,6 +70,19 @@ STATIC_URL = "static/"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
+REDIS_URL = env.str("REDIS_URL", default="")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": env.str("SERVICE_NAME", default="ledgerly"),
+        }
+    }
+
+# Raised only by the load test, which sends a year of one customer's payments in a minute
+THROTTLE_SCALE = env.int("THROTTLE_SCALE", default=1)
+
 REST_FRAMEWORK = {
     # Closed by default: a view has to opt out of authentication, never in to it.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -80,6 +93,18 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "ledgerly_common.errors.exception_handler",
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": f"{60 * THROTTLE_SCALE}/min",
+        "user": f"{300 * THROTTLE_SCALE}/min",
+        "login_ip": f"{20 * THROTTLE_SCALE}/min",
+        "login_email": f"{10 * THROTTLE_SCALE}/min",
+    },
+    # The gateway replaces X-Forwarded-For, so the last address in it is the real client
+    "NUM_PROXIES": 1,
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     "UNAUTHENTICATED_USER": None,
 }

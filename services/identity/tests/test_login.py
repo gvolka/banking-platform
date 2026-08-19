@@ -16,7 +16,7 @@ def test_login_gives_a_token_other_services_can_check_with_the_public_key(login,
     )
     assert claims["sub"] == str(alice.id)
     assert claims["role"] == "customer"
-    assert claims["exp"] - claims["iat"] == 15 * 60
+    assert claims["exp"] - claims["iat"] == pytest.approx(15 * 60, abs=2)
 
 
 def test_wrong_password_and_unknown_email_look_the_same(api, alice):

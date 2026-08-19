@@ -22,6 +22,7 @@ from users.serializers import (
     UserSerializer,
 )
 from users.services import mfa, tokens
+from users.throttles import LoginPerEmail, LoginPerIP
 
 
 def validated(serializer_class, request):
@@ -32,6 +33,7 @@ def validated(serializer_class, request):
 
 class SignUpView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [LoginPerIP]
 
     @extend_schema(request=SignUpSerializer, responses={201: UserSerializer})
     def post(self, request):
@@ -41,6 +43,7 @@ class SignUpView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [LoginPerIP, LoginPerEmail]
 
     @extend_schema(request=LoginSerializer, responses=LoginResultSerializer)
     def post(self, request):
@@ -55,6 +58,7 @@ class LoginView(APIView):
 
 class MfaLoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [LoginPerIP]
 
     @extend_schema(request=MfaLoginSerializer, responses=TokensSerializer)
     def post(self, request):

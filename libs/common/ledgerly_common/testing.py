@@ -38,6 +38,14 @@ def django_db_modify_db_settings():
         yield
 
 
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    """Rate limits are counted in the cache, so don't let one test use up another's."""
+    from django.core.cache import cache
+
+    cache.clear()
+
+
 @pytest.fixture
 def api():
     from rest_framework.test import APIClient
