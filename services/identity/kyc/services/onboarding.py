@@ -1,0 +1,47 @@
+from django.db import IntegrityError, transaction
+from ledgerly_common.errors import DomainError
+
+from kyc.models import CustomerProfile, KycCheck
+from kyc.services import provider
+
+
+class AlreadySubmitted(DomainError):
+    status_code = 409
+    default_code = "kyc_already_submitted"
+    default_detail = "Your details were already sent."
+
+
+def submit(user, *, full_name, date_of_birth, address):
+    details = {
+        "full_name": " ".join(full_name.split()),
+        "date_of_birth": date_of_birth.isoformat(),
+        "address": address,
+    }
+    if CustomerProfile.objects.filter(user=user).exists():
+        raise AlreadySubmitted()
+    result = provider.check_identity(**details)
+    try:
+        with transaction.atomic():
+            profile = CustomerProfile.objects.create(
+                user=user, kyc_status=result.outcome, **details
+            )
+            _record(profile, result)
+    except IntegrityError:
+        raise AlreadySubmitted() from None
+    return profile
+
+
+def status_of(user):
+    """Goes into the access token, so other services know without having to ask."""
+    profile = CustomerProfile.objects.filter(user=user).only("kyc_status").first()
+    return profile.kyc_status if profile else "not_started"
+
+
+def _record(profile, result):
+    KycCheck.objects.create(
+        profile=profile,
+        provider=result.provider,
+        provider_reference=result.reference,
+        outcome=result.outcome,
+        reasons=result.reasons,
+    )

@@ -4,6 +4,7 @@ because the ledger rules live in Postgres triggers and row locks."""
 import os
 
 import pytest
+from cryptography.fernet import Fernet
 
 from ledgerly_common.devkeys import make_key_pair
 
@@ -14,6 +15,7 @@ PRIVATE_KEY, PUBLIC_KEY = make_key_pair()
 os.environ["JWT_PRIVATE_KEY"], os.environ["JWT_PUBLIC_KEY"] = PRIVATE_KEY, PUBLIC_KEY
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-that-is-long-enough")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-only-internal-secret-long-enough")
+os.environ.setdefault("FIELD_ENCRYPTION_KEYS", Fernet.generate_key().decode())
 os.environ.setdefault("DATABASE_URL", "postgres://test:test@localhost:5432/test")
 
 

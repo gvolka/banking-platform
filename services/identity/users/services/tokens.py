@@ -3,6 +3,7 @@ from contextlib import suppress
 from datetime import timedelta
 
 from django.db import transaction
+from kyc.services.onboarding import status_of
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken, Token
@@ -96,4 +97,5 @@ def _pair(user, *, mfa, mfa_at=None):
         access["mfa_at"] = mfa_at  # not kept on refresh, so it goes stale by itself
     # Read from the user every time, so a change takes effect at the next refresh
     access["role"] = user.role
+    access["kyc"] = status_of(user)
     return {"access": str(access), "refresh": str(refresh)}

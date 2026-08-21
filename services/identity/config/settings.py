@@ -8,12 +8,15 @@ INSTALLED_APPS = [
     "django_otp.plugins.otp_totp",
     "django_otp.plugins.otp_static",
     "users",
+    "kyc",
 ]
 SPECTACULAR_SETTINGS |= {"TITLE": "Ledgerly Identity API"}
 
 SIMPLE_JWT |= {"SIGNING_KEY": secret("JWT_PRIVATE_KEY")}
 
 OTP_TOTP_ISSUER = "Ledgerly"
+
+FIELD_ENCRYPTION_KEYS = secret("FIELD_ENCRYPTION_KEYS").split(",")
 
 AUTH_USER_MODEL = "users.User"
 PASSWORD_RESET_TIMEOUT = 60 * 60

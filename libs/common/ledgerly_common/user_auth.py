@@ -22,6 +22,10 @@ class Principal(TokenUser):
         return self.token.get("role", "")
 
     @property
+    def kyc_approved(self):
+        return self.token.get("kyc") == "approved"
+
+    @property
     def used_mfa(self):
         """Whether this session began with a one-time code as well as the password."""
         return bool(self.token.get("mfa"))
@@ -37,6 +41,15 @@ class Principal(TokenUser):
 class IsCustomer(BasePermission):
     def has_permission(self, request, view):
         return isinstance(request.user, Principal) and request.user.role == "customer"
+
+
+class IsVerifiedCustomer(IsCustomer):
+    """A customer who has passed the identity check, which is needed to touch money."""
+
+    message = "Finish the identity check first."
+
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.user.kyc_approved
 
 
 class IsAdmin(BasePermission):

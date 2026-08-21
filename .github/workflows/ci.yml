@@ -34,6 +34,7 @@ jobs:
     env:
       DJANGO_SECRET_KEY: ci-only-secret-key-that-is-long-enough
       INTERNAL_SERVICE_SECRET: ci-only-internal-secret-long-enough
+      FIELD_ENCRYPTION_KEYS: Y2ktb25seS1maWVsZC1lbmNyeXB0aW9uLWtleS0wMDE=
       DATABASE_URL: postgres://unused:unused@localhost/unused
     steps:
       - uses: actions/checkout@v7
