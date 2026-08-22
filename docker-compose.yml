@@ -18,6 +18,15 @@ x-service: &service
     timeout: 3s
     retries: 20
 
+x-worker: &worker
+  restart: unless-stopped
+  # The API container runs the migrations, so wait for it
+  depends_on:
+    core: { condition: service_healthy }
+    payments: { condition: service_healthy }
+  volumes:
+    - jwt-public:/keys/public:ro
+
 x-env: &env
   JWT_PUBLIC_KEY_FILE: /keys/public/jwt.pub.pem
   DJANGO_SECRET_KEY: local-development-only-not-a-real-secret-key
@@ -63,6 +72,7 @@ services:
 
   identity:
     <<: *service
+    image: ledgerly-identity
     build:
       context: .
       dockerfile: docker/service.Dockerfile
@@ -81,29 +91,43 @@ services:
 
   core:
     <<: *service
+    image: ledgerly-core
     build:
       context: .
       dockerfile: docker/service.Dockerfile
       args: { SERVICE: core }
     command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
-    environment:
+    environment: &core-env
       <<: *env
       DATABASE_URL: postgres://core:core@postgres:5432/core
     ports: ["127.0.0.1:8001:8000"]
 
   payments:
     <<: *service
+    image: ledgerly-payments
     build:
       context: .
       dockerfile: docker/service.Dockerfile
       args: { SERVICE: payments }
     command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
-    environment:
+    environment: &payments-env
       <<: *env
       DATABASE_URL: postgres://payments:payments@postgres:5432/payments
       CORE_URL: http://core:8000
       IDENTITY_URL: http://identity:8000
     ports: ["127.0.0.1:8003:8000"]
+
+  core-worker:
+    <<: *worker
+    image: ledgerly-core
+    command: python manage.py expire_holds --every 60
+    environment: *core-env
+
+  payments-worker:
+    <<: *worker
+    image: ledgerly-payments
+    command: python manage.py resume_payments --every 10
+    environment: *payments-env
 
 volumes:
   postgres-data:
