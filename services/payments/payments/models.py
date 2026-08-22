@@ -75,3 +75,34 @@ class PaymentEvent(models.Model):
 
     def __str__(self):
         return f"{self.from_status} -> {self.to_status}"
+
+
+class Payee(models.Model):
+    """Someone a customer pays, saved after checking the name against the account."""
+
+    class NameCheck(models.TextChoices):
+        MATCH = "match"
+        CLOSE_MATCH = "close_match"
+        NO_MATCH = "no_match"
+        UNAVAILABLE = "unavailable"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer_id = models.UUIDField()
+    name = models.CharField(max_length=120)
+    sort_code = models.CharField(max_length=6)
+    account_number = models.CharField(max_length=8)
+    account_id = models.UUIDField()
+    currency = models.CharField(max_length=3)
+    name_check = models.CharField(max_length=12, choices=NameCheck)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                name="payee_saved_once", fields=["customer_id", "sort_code", "account_number"]
+            )
+        ]
+
+    def __str__(self):
+        return str(self.id)

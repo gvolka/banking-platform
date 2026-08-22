@@ -72,3 +72,13 @@ def test_a_service_token_must_be_fresh_and_meant_for_us(api, settings, claims):
 
 def test_internal_endpoints_are_closed_to_everyone_else(api):
     assert api.post("/internal/accounts", {}).status_code == 401
+
+
+def test_find_an_account_by_its_numbers(service_api):
+    account = open_one(service_api)
+    bank = system_account("suspense", "GBP")
+    find = "/internal/accounts/by-number/{}/{}"
+    found = service_api.get(find.format("000000", account["account_number"]))
+    assert found.json()["id"] == account["id"]
+    assert service_api.get(find.format("123456", account["account_number"])).status_code == 404
+    assert service_api.get(find.format("000000", bank.account_number)).status_code == 404

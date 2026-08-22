@@ -9,7 +9,7 @@ from rest_framework.generics import RetrieveAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ledger.models import Account, Hold, JournalEntry
+from ledger.models import SORT_CODE, Account, Hold, JournalEntry
 from ledger.serializers import (
     AccountSerializer,
     HoldSerializer,
@@ -81,3 +81,16 @@ class ReverseJournalView(InternalAPI, APIView):
         entry = get_object_or_404(JournalEntry, pk=pk)
         data = validated(ReverseJournalSerializer, request)
         return journal_response(*reverse_journal(entry=entry, **data))
+
+
+class FindAccountView(InternalAPI, APIView):
+    """Look an account up by the numbers people share. Only ever finds customer accounts."""
+
+    @extend_schema(responses=AccountSerializer)
+    def get(self, request, sort_code, account_number):
+        account = get_object_or_404(
+            Account.objects.select_related("balance").exclude(status=Account.Status.CLOSED),
+            kind=Account.Kind.CUSTOMER,
+            account_number=account_number if sort_code == SORT_CODE else "",
+        )
+        return Response(AccountSerializer(account).data)

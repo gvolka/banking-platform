@@ -1,13 +1,20 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
+from ledgerly_common.service_auth import InternalAPI
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from users.views import CurrentUserAPI, validated
 
 from kyc.models import CustomerProfile
-from kyc.serializers import ProfileSerializer, SubmitKycSerializer
+from kyc.serializers import (
+    NameMatchSerializer,
+    NameSerializer,
+    ProfileSerializer,
+    SubmitKycSerializer,
+)
 from kyc.services import onboarding
+from kyc.services.names import match_name
 
 
 class KycView(CurrentUserAPI, APIView):
@@ -22,3 +29,10 @@ class KycView(CurrentUserAPI, APIView):
         details = validated(SubmitKycSerializer, request)
         profile = onboarding.submit(self.current_user(), **details)
         return Response(ProfileSerializer(profile).data, status=status.HTTP_201_CREATED)
+
+
+class NameMatchView(InternalAPI, APIView):
+    @extend_schema(request=NameSerializer, responses=NameMatchSerializer)
+    def post(self, request, user_id):
+        result, name = match_name(user_id, validated(NameSerializer, request)["name"])
+        return Response({"result": result, "name": name})

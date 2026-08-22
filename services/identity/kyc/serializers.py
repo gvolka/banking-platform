@@ -27,3 +27,12 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = CustomerProfile
         fields = ["full_name", "date_of_birth", "address", "kyc_status", "created_at"]
         read_only_fields = fields
+
+
+class NameSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+
+
+class NameMatchSerializer(serializers.Serializer):
+    result = serializers.ChoiceField(["match", "close_match", "no_match", "unavailable"])
+    name = serializers.CharField(allow_blank=True)

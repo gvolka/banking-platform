@@ -65,3 +65,19 @@ def test_a_sanctions_match_always_goes_to_a_person(api, login, alice, name):
     assert submit(api, name).json()["kyc_status"] == "in_review"
     assert CustomerProfile.objects.get().risk_rating == "high"
     assert "possible_sanctions_match" in KycCheck.objects.get().reasons
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("alice  SMITH", {"result": "match", "name": ""}),
+        ("Alicia Smith", {"result": "close_match", "name": "Alice Smith"}),
+        ("Bob Jones", {"result": "no_match", "name": ""}),
+    ],
+)
+def test_name_match_gives_away_little(api, service_api, login, alice, typed, expected):
+    login(alice)
+    submit(api)
+    url = f"/internal/customers/{alice.id}/name-match"
+    assert service_api.post(url, {"name": typed}).json() == expected
+    assert api.post(url, {"name": typed}).status_code == 401  # customers can not ask

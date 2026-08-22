@@ -102,6 +102,7 @@ services:
       <<: *env
       DATABASE_URL: postgres://payments:payments@postgres:5432/payments
       CORE_URL: http://core:8000
+      IDENTITY_URL: http://identity:8000
     ports: ["127.0.0.1:8003:8000"]
 
 volumes:

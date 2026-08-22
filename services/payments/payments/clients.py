@@ -9,6 +9,9 @@ class CoreClient(ServiceClient):
     def account(self, account_id):
         return self.get(f"/internal/accounts/{account_id}")
 
+    def find_account(self, sort_code, account_number):
+        return self.get(f"/internal/accounts/by-number/{sort_code}/{account_number}")
+
     def place_hold(self, **body):
         return self.post("/internal/holds", body)
 
@@ -19,4 +22,10 @@ class CoreClient(ServiceClient):
         return self.post("/internal/journals", body)
 
 
+class IdentityClient(ServiceClient):
+    def match_name(self, customer_id, name):
+        return self.post(f"/internal/customers/{customer_id}/name-match", {"name": name})
+
+
 core = CoreClient("core", settings.CORE_URL)
+identity = IdentityClient("identity", settings.IDENTITY_URL)
