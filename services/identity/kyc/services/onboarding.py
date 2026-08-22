@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 from django.db import IntegrityError, transaction
 from ledgerly_common.errors import DomainError
 
 from kyc.models import CustomerProfile, KycCheck
-from kyc.services import provider
+from kyc.services import provider, sanctions
 
 
 class AlreadySubmitted(DomainError):
@@ -20,10 +22,19 @@ def submit(user, *, full_name, date_of_birth, address):
     if CustomerProfile.objects.filter(user=user).exists():
         raise AlreadySubmitted()
     result = provider.check_identity(**details)
+    risk = CustomerProfile.Risk.LOW
+    if sanctions.is_possible_match(details["full_name"]):
+        # Never decided by a machine alone: a person has to look, whatever the provider said
+        risk = CustomerProfile.Risk.HIGH
+        result = replace(
+            result,
+            outcome=CustomerProfile.Status.IN_REVIEW,
+            reasons=[*result.reasons, "possible_sanctions_match"],
+        )
     try:
         with transaction.atomic():
             profile = CustomerProfile.objects.create(
-                user=user, kyc_status=result.outcome, **details
+                user=user, kyc_status=result.outcome, risk_rating=risk, **details
             )
             _record(profile, result)
     except IntegrityError:

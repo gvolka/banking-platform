@@ -57,3 +57,11 @@ def test_bad_details_are_refused(api, login, alice):
     child = date.today().replace(year=date.today().year - 17, day=1).isoformat()
     assert "date_of_birth" in submit(api, born=child).json()["error"]["details"]
     assert "full_name" in submit(api, name="Alice").json()["error"]["details"]
+
+
+@pytest.mark.parametrize("name", ["Viktor Blackwood", "blackwood viktor", "Víktor Blackwod"])
+def test_a_sanctions_match_always_goes_to_a_person(api, login, alice, name):
+    login(alice)
+    assert submit(api, name).json()["kyc_status"] == "in_review"
+    assert CustomerProfile.objects.get().risk_rating == "high"
+    assert "possible_sanctions_match" in KycCheck.objects.get().reasons
