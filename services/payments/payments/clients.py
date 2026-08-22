@@ -1,0 +1,22 @@
+from django.conf import settings
+from ledgerly_common.http import ServiceClient
+
+
+class CoreClient(ServiceClient):
+    """Core banking keeps the money. Every call that changes something carries an idem_key,
+    so repeating it after a timeout can't move money twice."""
+
+    def account(self, account_id):
+        return self.get(f"/internal/accounts/{account_id}")
+
+    def place_hold(self, **body):
+        return self.post("/internal/holds", body)
+
+    def release_hold(self, hold_id):
+        return self.post(f"/internal/holds/{hold_id}/release")
+
+    def post_journal(self, **body):
+        return self.post("/internal/journals", body)
+
+
+core = CoreClient("core", settings.CORE_URL)

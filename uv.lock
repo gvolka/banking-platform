@@ -564,6 +564,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pyjwt", extra = ["crypto"] },
     { name = "redis" },
+    { name = "requests" },
 ]
 
 [package.metadata]
@@ -577,6 +578,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"] },
     { name = "pyjwt", extras = ["crypto"] },
     { name = "redis" },
+    { name = "requests" },
 ]
 
 [[package]]
