@@ -91,6 +91,18 @@ services:
       DATABASE_URL: postgres://core:core@postgres:5432/core
     ports: ["127.0.0.1:8001:8000"]
 
+  payments:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: payments }
+    command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://payments:payments@postgres:5432/payments
+    ports: ["127.0.0.1:8003:8000"]
+
 volumes:
   postgres-data:
   jwt-private:

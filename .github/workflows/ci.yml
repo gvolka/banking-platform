@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [core, identity]
+        service: [core, identity, payments]
     defaults:
       run:
         working-directory: services/${{ matrix.service }}

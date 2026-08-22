@@ -12,6 +12,7 @@ members = [
     "ledgerly-common",
     "ledgerly-core",
     "ledgerly-identity",
+    "ledgerly-payments",
 ]
 
 [[package]]
@@ -605,6 +606,17 @@ requires-dist = [
     { name = "django-otp" },
     { name = "ledgerly-common", editable = "libs/common" },
 ]
+
+[[package]]
+name = "ledgerly-payments"
+version = "0.1.0"
+source = { virtual = "services/payments" }
+dependencies = [
+    { name = "ledgerly-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "ledgerly-common", editable = "libs/common" }]
 
 [[package]]
 name = "packaging"

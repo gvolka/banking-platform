@@ -1,0 +1,77 @@
+import uuid
+
+from django.db import models
+from django.db.models import Q
+
+
+class Payment(models.Model):
+    class Kind(models.TextChoices):
+        TRANSFER = "transfer"
+
+    class Status(models.TextChoices):
+        CREATED = "created"
+        RISK_CHECK = "risk_check"
+        IN_REVIEW = "in_review"
+        HOLD_PLACED = "hold_placed"
+        POSTED = "posted"
+        REVERSED = "reversed"
+        REJECTED = "rejected"
+        FAILED = "failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=10, choices=Kind, default=Kind.TRANSFER)
+    customer_id = models.UUIDField()
+    source_account_id = models.UUIDField()
+    destination_account_id = models.UUIDField()
+    amount_minor = models.BigIntegerField()
+    currency = models.CharField(max_length=3)
+    # What each side sees on their statement
+    source_text = models.CharField(max_length=140, blank=True)
+    destination_text = models.CharField(max_length=140, blank=True)
+
+    # Change this with services.states.move_to, which also writes the history
+    status = models.CharField(max_length=12, choices=Status, default=Status.CREATED)
+    failure_code = models.CharField(max_length=40, blank=True)
+    hold_id = models.UUIDField(null=True, blank=True)
+    journal_id = models.UUIDField(null=True, blank=True)
+    # Whoever is working on this payment right now has it until then
+    leased_until = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["customer_id", "-created_at"], name="payment_customer_newest"),
+            models.Index(
+                fields=["updated_at"],
+                name="payment_unfinished",
+                condition=Q(status__in=["created", "risk_check", "hold_placed"]),
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(name="payment_is_positive", condition=Q(amount_minor__gt=0)),
+            models.CheckConstraint(
+                name="posted_payments_have_a_journal",
+                condition=~Q(status__in=["posted", "reversed"]) | Q(journal_id__isnull=False),
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} {self.id} {self.status}"
+
+
+class PaymentEvent(models.Model):
+    """One step in a payment's life. Append-only, so its whole history can be replayed."""
+
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="events")
+    from_status = models.CharField(max_length=12, blank=True)
+    to_status = models.CharField(max_length=12, choices=Payment.Status)
+    reason = models.CharField(max_length=200, blank=True)
+    actor = models.CharField(max_length=60, default="system")
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.from_status} -> {self.to_status}"

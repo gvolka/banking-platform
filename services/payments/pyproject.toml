@@ -1,0 +1,17 @@
+[project]
+name = "ledgerly-payments"
+version = "0.1.0"
+description = "Payments: transfers, payees and the payment state machine"
+requires-python = ">=3.13"
+dependencies = ["ledgerly-common"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ledgerly-common = { workspace = true }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+addopts = "-p ledgerly_common.testing -q"
+pythonpath = ["."]
