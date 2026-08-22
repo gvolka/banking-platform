@@ -23,3 +23,27 @@ class TryAgainLater(DomainError):
     status_code = 503
     default_code = "try_again_later"
     default_detail = "We can't do this right now. Please try again in a moment."
+
+
+class AccountNotFound(DomainError):
+    status_code = 404
+    default_code = "account_not_found"
+    default_detail = "No such account."
+
+
+class CurrencyMismatch(DomainError):
+    status_code = 422
+    default_code = "currency_mismatch"
+    default_detail = "Both accounts must be in the same currency. Exchange the money first."
+
+
+class SameAccount(DomainError):
+    status_code = 422
+    default_code = "same_account"
+    default_detail = "Choose a different account to send to."
+
+
+class PaymentFailed(DomainError):
+    status_code = 409
+    default_code = "payment_failed"
+    default_detail = "The payment didn't go through, and no money has moved."

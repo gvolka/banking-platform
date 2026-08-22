@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from payments.models import Payee
+from payments.models import Payee, Payment, PaymentEvent
 
 
 class CheckPayeeSerializer(serializers.Serializer):
@@ -30,4 +30,57 @@ class PayeeSerializer(serializers.ModelSerializer):
             "name_check",
             "created_at",
         ]
+        read_only_fields = fields
+
+
+class TransferSerializer(serializers.Serializer):
+    source_account_id = serializers.UUIDField()
+    payee_id = serializers.UUIDField(required=False)
+    destination_account_id = serializers.UUIDField(
+        required=False, help_text="One of your own accounts. To pay someone else use payee_id."
+    )
+    amount_minor = serializers.IntegerField(min_value=1, max_value=10**12)
+    reference = serializers.RegexField(
+        r"^[\w .,'&/-]*$", max_length=18, default="", allow_blank=True
+    )
+
+    def validate(self, data):
+        if ("payee_id" in data) == ("destination_account_id" in data):
+            raise serializers.ValidationError(
+                "Send either payee_id or destination_account_id, and not both."
+            )
+        return data
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    description = serializers.CharField(source="source_text")
+
+    class Meta:
+        model = Payment
+        fields = [
+            "id",
+            "kind",
+            "status",
+            "failure_code",
+            "source_account_id",
+            "destination_account_id",
+            "amount_minor",
+            "currency",
+            "description",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class PaymentEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PaymentEvent
+        fields = ["from_status", "to_status", "at"]
+
+
+class PaymentDetailSerializer(PaymentSerializer):
+    events = PaymentEventSerializer(many=True, read_only=True)
+
+    class Meta(PaymentSerializer.Meta):
+        fields = [*PaymentSerializer.Meta.fields, "events"]
         read_only_fields = fields

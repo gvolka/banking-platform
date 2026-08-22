@@ -1,0 +1,96 @@
+"""Takes a payment from wherever it is to wherever it can get.
+
+Every step can be repeated. The ids sent to core banking are made from the payment's own id,
+so if we crash after core moved the money but before we wrote that down, doing the step again
+finds the same hold or journal entry instead of making another.
+"""
+
+from datetime import timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+from ledgerly_common.http import Refused, Unavailable
+
+from payments import clients
+from payments.models import Payment
+from payments.services.states import move_to
+
+S = Payment.Status
+# Longer than every call to core can take with all its retries
+LEASE = timedelta(seconds=60)
+
+
+def advance(payment):
+    """Run the payment until it is finished, needs a person, or core can't be reached.
+
+    Returns False if someone else is already working on it.
+    """
+    if not _take_lease(payment):
+        return False
+    try:
+        while step := STEPS.get(payment.status):
+            step(payment)
+    except Unavailable:
+        pass  # it stays where it is, and the recovery job will carry on from there
+    finally:
+        Payment.objects.filter(id=payment.id).update(leased_until=None)
+    return True
+
+
+def _take_lease(payment):
+    now = timezone.now()
+    free = Q(leased_until=None) | Q(leased_until__lt=now)
+    taken = Payment.objects.filter(free, id=payment.id).update(leased_until=now + LEASE)
+    payment.refresh_from_db()
+    return bool(taken)
+
+
+def _start(payment):
+    move_to(payment, S.RISK_CHECK)
+
+
+def place_hold(payment):
+    try:
+        hold = clients.core.place_hold(
+            idem_key=f"hold:{payment.id}",
+            account_id=str(payment.source_account_id),
+            customer_id=str(payment.customer_id),
+            amount_minor=payment.amount_minor,
+        )
+    except Refused as refusal:
+        move_to(payment, S.FAILED, reason=str(refusal.detail), failure_code=refusal.code)
+    else:
+        move_to(payment, S.HOLD_PLACED, hold_id=hold["id"])
+
+
+def _post(payment):
+    try:
+        journal = clients.core.post_journal(
+            idem_key=f"post:{payment.id}",
+            type=payment.kind,
+            hold_id=str(payment.hold_id),
+            lines=_lines(payment),
+        )
+    except Refused as refusal:
+        clients.core.release_hold(payment.hold_id)
+        move_to(payment, S.FAILED, reason=str(refusal.detail), failure_code=refusal.code)
+    else:
+        move_to(payment, S.POSTED, journal_id=journal["id"])
+
+
+def _lines(payment):
+    return [
+        {
+            "account_id": str(payment.source_account_id),
+            "amount_minor": -payment.amount_minor,
+            "description": payment.source_text,
+        },
+        {
+            "account_id": str(payment.destination_account_id),
+            "amount_minor": payment.amount_minor,
+            "description": payment.destination_text,
+        },
+    ]
+
+
+STEPS = {S.CREATED: _start, S.RISK_CHECK: place_hold, S.HOLD_PLACED: _post}
