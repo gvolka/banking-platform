@@ -35,3 +35,9 @@ class InsufficientFunds(DomainError):
     status_code = 409
     default_code = "insufficient_funds"
     default_detail = "There isn't enough money in this account."
+
+
+class TooManyAccounts(DomainError):
+    status_code = 409
+    default_code = "too_many_accounts"
+    default_detail = "You already have as many accounts as we allow."

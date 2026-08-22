@@ -2,7 +2,10 @@
 because the ledger rules live in Postgres triggers and row locks."""
 
 import os
+import time
+import uuid
 
+import jwt
 import pytest
 from cryptography.fernet import Fernet
 
@@ -53,6 +56,39 @@ def api():
     from rest_framework.test import APIClient
 
     return APIClient()
+
+
+def access_token(customer_id, *, role="customer", kyc="approved", mfa=False, mfa_at=None):
+    """A token exactly like the ones Identity makes."""
+    now = int(time.time())
+    claims = {
+        "token_type": "access",
+        "jti": uuid.uuid4().hex,
+        "sub": str(customer_id),
+        "iss": "ledgerly-identity",
+        "aud": "ledgerly",
+        "iat": now,
+        "exp": now + 900,
+        "role": role,
+        "kyc": kyc,
+        "mfa": mfa,
+    }
+    if mfa_at:
+        claims["mfa_at"] = int(mfa_at)
+    return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256")
+
+
+@pytest.fixture
+def api_as():
+    """api_as(customer_id) is a client logged in as that customer."""
+    from rest_framework.test import APIClient
+
+    def _api_as(customer_id, **claims):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token(customer_id, **claims)}")
+        return client
+
+    return _api_as
 
 
 @pytest.fixture

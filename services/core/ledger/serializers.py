@@ -71,3 +71,25 @@ class JournalSerializer(serializers.ModelSerializer):
     class Meta:
         model = JournalEntry
         fields = ["id", "type", "description", "reverses_id", "posted_at", "postings"]
+
+
+class CreateMyAccountSerializer(serializers.Serializer):
+    currency = serializers.ChoiceField(choices=Currency)
+    name = serializers.CharField(max_length=60)
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    type = serializers.CharField(source="journal.type", read_only=True)
+
+    class Meta:
+        model = Posting
+        fields = [
+            "id",
+            "journal_id",
+            "type",
+            "amount_minor",
+            "currency",
+            "description",
+            "created_at",
+        ]
+        read_only_fields = fields

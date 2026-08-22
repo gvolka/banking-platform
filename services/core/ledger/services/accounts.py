@@ -1,6 +1,9 @@
 from django.db import IntegrityError, transaction
 
+from ledger.errors import TooManyAccounts
 from ledger.models import Account, AccountBalance
+
+MAX_ACCOUNTS_PER_CUSTOMER = 10
 
 
 def open_account(*, customer_id, currency, name):
@@ -16,6 +19,14 @@ def open_account(*, customer_id, currency, name):
         except IntegrityError:
             if attempt == 4:
                 raise
+
+
+def open_customer_account(*, customer_id, currency, name):
+    """Open an account because the customer asked, up to a sensible number of them."""
+    owned = Account.objects.filter(customer_id=customer_id).exclude(status=Account.Status.CLOSED)
+    if owned.count() >= MAX_ACCOUNTS_PER_CUSTOMER:
+        raise TooManyAccounts()
+    return open_account(customer_id=customer_id, currency=currency, name=name)
 
 
 def system_account(code, currency):
