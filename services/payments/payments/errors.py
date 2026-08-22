@@ -47,3 +47,21 @@ class PaymentFailed(DomainError):
     status_code = 409
     default_code = "payment_failed"
     default_detail = "The payment didn't go through, and no money has moved."
+
+
+class KeyMissing(DomainError):
+    status_code = 400
+    default_code = "idempotency_key_missing"
+    default_detail = "Send a new UUID in the Idempotency-Key header with each payment."
+
+
+class KeyReused(DomainError):
+    status_code = 422
+    default_code = "idempotency_key_reused"
+    default_detail = "This Idempotency-Key was already used for a different request."
+
+
+class StillWorking(DomainError):
+    status_code = 409
+    default_code = "still_working"
+    default_detail = "This payment is being processed right now. Try again in a few seconds."

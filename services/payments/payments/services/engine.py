@@ -93,4 +93,6 @@ def _lines(payment):
     ]
 
 
+# In these the payment is still ours to finish
+UNFINISHED = {S.CREATED, S.RISK_CHECK, S.HOLD_PLACED}
 STEPS = {S.CREATED: _start, S.RISK_CHECK: place_hold, S.HOLD_PLACED: _post}

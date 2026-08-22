@@ -1,9 +1,11 @@
 import uuid
 
-from payments.services import states
+ALICE = uuid.uuid4()
 
 
 def make_payment(**fields):
+    from payments.services import states
+
     defaults = {
         "customer_id": uuid.uuid4(),
         "source_account_id": uuid.uuid4(),

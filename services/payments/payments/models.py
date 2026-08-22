@@ -106,3 +106,24 @@ class Payee(models.Model):
 
     def __str__(self):
         return str(self.id)
+
+
+class IdempotencyKey(models.Model):
+    """Remembers a request, so sending it again gives the first answer and pays only once."""
+
+    customer_id = models.UUIDField()
+    key = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="+")
+    # Empty until the payment has an outcome worth repeating
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_body = models.JSONField(null=True, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(name="one_use_per_key", fields=["customer_id", "key"])
+        ]
+
+    def __str__(self):
+        return str(self.key)

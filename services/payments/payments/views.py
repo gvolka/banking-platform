@@ -1,11 +1,14 @@
-from drf_spectacular.utils import extend_schema
+import uuid
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from ledgerly_common.user_auth import IsVerifiedCustomer
 from rest_framework import generics, status
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from payments.errors import PaymentFailed
+from payments.errors import KeyMissing, PaymentFailed, StillWorking
 from payments.models import Payee, Payment
 from payments.serializers import (
     AddPayeeSerializer,
@@ -16,7 +19,7 @@ from payments.serializers import (
     PaymentSerializer,
     TransferSerializer,
 )
-from payments.services import engine, payees, states, transfers
+from payments.services import engine, idempotency, payees, transfers
 
 
 def validated(serializer_class, request):
@@ -69,19 +72,55 @@ def payment_result(payment):
     return status.HTTP_202_ACCEPTED, body
 
 
-class TransfersView(APIView):
+class PayOnceAPI:
+    """Mix in to a view that starts a payment, to make its POST safe to send again."""
+
     permission_classes = [IsVerifiedCustomer]
 
+    def pay_once(self, data, prepare):
+        customer_id = self.request.user.customer_id
+        try:
+            key = uuid.UUID(self.request.headers.get("Idempotency-Key", ""))
+        except ValueError:
+            raise KeyMissing() from None
+        request_hash = idempotency.hash_request(self.request.path, data)
+
+        if saved := idempotency.saved_response(customer_id, key, request_hash):
+            code, body = saved
+            return Response(body, status=code, headers={"Idempotent-Replayed": "true"})
+
+        # Known key but no answer yet: the first attempt was cut short, so pick it up again
+        record = idempotency.find(customer_id, key, request_hash)
+        if record is None:
+            fields = prepare(customer_id=customer_id, **data)
+            record = idempotency.create_payment(customer_id, key, request_hash, fields)
+
+        payment = record.payment
+        if not engine.advance(payment):
+            raise StillWorking()
+        code, body = payment_result(payment)
+        if payment.status not in engine.UNFINISHED:
+            body = idempotency.save_response(record, code, body)
+        return Response(body, status=code)
+
+
+IDEMPOTENCY_KEY = OpenApiParameter(
+    "Idempotency-Key",
+    OpenApiTypes.UUID,
+    OpenApiParameter.HEADER,
+    required=True,
+    description="A new UUID for each payment. Send the same one again to retry safely.",
+)
+
+
+class TransfersView(PayOnceAPI, APIView):
     @extend_schema(
-        request=TransferSerializer, responses={201: PaymentSerializer, 202: PaymentSerializer}
+        parameters=[IDEMPOTENCY_KEY],
+        request=TransferSerializer,
+        responses={201: PaymentSerializer, 202: PaymentSerializer},
     )
     def post(self, request):
-        data = validated(TransferSerializer, request)
-        fields = transfers.prepare(customer_id=request.user.customer_id, **data)
-        payment = states.create(**fields)
-        engine.advance(payment)
-        code, body = payment_result(payment)
-        return Response(body, status=code)
+        return self.pay_once(validated(TransferSerializer, request), transfers.prepare)
 
 
 class NewestFirst(CursorPagination):

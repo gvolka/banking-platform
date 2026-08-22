@@ -18,7 +18,7 @@ def alice(db):
 
 
 @pytest.fixture
-def login(api):  # noqa: F811
+def login(api):
     """Log in and return the tokens. Also leaves the api client logged in."""
 
     def _login(user, password=PASSWORD):
