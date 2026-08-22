@@ -9,15 +9,18 @@ from rest_framework.generics import RetrieveAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ledger.models import Account, JournalEntry
+from ledger.models import Account, Hold, JournalEntry
 from ledger.serializers import (
     AccountSerializer,
+    HoldSerializer,
     JournalSerializer,
     OpenAccountSerializer,
+    PlaceHoldSerializer,
     PostJournalSerializer,
     ReverseJournalSerializer,
 )
 from ledger.services.accounts import open_account
+from ledger.services.holds import place_hold, release_hold
 from ledger.services.journal import Line, post_journal, reverse_journal
 
 
@@ -42,6 +45,21 @@ class AccountsView(InternalAPI, APIView):
 class AccountView(InternalAPI, RetrieveAPIView):
     queryset = Account.objects.select_related("balance")
     serializer_class = AccountSerializer
+
+
+class HoldsView(InternalAPI, APIView):
+    @extend_schema(request=PlaceHoldSerializer, responses={201: HoldSerializer})
+    def post(self, request):
+        hold, created = place_hold(**validated(PlaceHoldSerializer, request))
+        code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        return Response(HoldSerializer(hold).data, status=code)
+
+
+class ReleaseHoldView(InternalAPI, APIView):
+    @extend_schema(request=None, responses=HoldSerializer)
+    def post(self, request, pk):
+        hold = release_hold(get_object_or_404(Hold, pk=pk))
+        return Response(HoldSerializer(hold).data)
 
 
 class JournalsView(InternalAPI, APIView):

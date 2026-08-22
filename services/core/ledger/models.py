@@ -2,7 +2,7 @@ import secrets
 import uuid
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 # Not a real UK sort code, so an account number from this app can never reach a real bank.
 SORT_CODE = "000000"
@@ -136,6 +136,7 @@ class AccountBalance(models.Model):
         Account, primary_key=True, on_delete=models.PROTECT, related_name="balance"
     )
     ledger_minor = models.BigIntegerField(default=0)
+    held_minor = models.BigIntegerField(default=0)
     # Only the bank's own accounts may go below zero.
     allow_negative = models.BooleanField(default=False)
     version = models.PositiveBigIntegerField(default=0)
@@ -145,8 +146,9 @@ class AccountBalance(models.Model):
         constraints = [
             models.CheckConstraint(
                 name="no_overdraft",
-                condition=Q(allow_negative=True) | Q(ledger_minor__gte=0),
-            )
+                condition=Q(allow_negative=True) | Q(ledger_minor__gte=F("held_minor")),
+            ),
+            models.CheckConstraint(name="held_not_negative", condition=Q(held_minor__gte=0)),
         ]
 
     def __str__(self):
@@ -154,4 +156,41 @@ class AccountBalance(models.Model):
 
     @property
     def available_minor(self):
-        return self.ledger_minor
+        return self.ledger_minor - self.held_minor
+
+
+class Hold(models.Model):
+    """Money set aside for a payment that is on its way. Still in the account, not spendable."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        CAPTURED = "captured"
+        RELEASED = "released"
+        EXPIRED = "expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idem_key = models.CharField(max_length=100, unique=True)
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="holds")
+    amount_minor = models.BigIntegerField()
+    status = models.CharField(max_length=10, choices=Status, default=Status.ACTIVE)
+    journal = models.OneToOneField(JournalEntry, null=True, blank=True, on_delete=models.PROTECT)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(name="hold_is_positive", condition=Q(amount_minor__gt=0)),
+            models.CheckConstraint(
+                name="only_captured_holds_have_a_journal",
+                condition=Q(status="captured", journal__isnull=False)
+                | (~Q(status="captured") & Q(journal__isnull=True)),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["expires_at"], name="active_hold_expiry", condition=Q(status="active")
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.status} {self.amount_minor}"

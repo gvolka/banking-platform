@@ -15,6 +15,7 @@ from ledger.errors import (
 )
 from ledger.models import Account, JournalEntry, Posting
 from ledger.services.accounts import lock_balances
+from ledger.services.holds import capture_hold
 
 
 @dataclass(frozen=True)
@@ -24,10 +25,10 @@ class Line:
     description: str = ""
 
 
-def post_journal(*, idem_key, type, lines, description="", reverses=None):
+def post_journal(*, idem_key, type, lines, description="", reverses=None, hold_id=None):
     """Write one balanced entry, exactly once per idem_key. Returns (entry, created)."""
     lines = [Line(str(line.account_id), line.amount_minor, line.description) for line in lines]
-    request_hash = _hash(type, lines, description, reverses)
+    request_hash = _hash(type, lines, description, reverses, hold_id)
 
     with transaction.atomic():
         # Claim the key first. A second request with the same key waits here on the unique
@@ -63,6 +64,8 @@ def post_journal(*, idem_key, type, lines, description="", reverses=None):
             )
             for line in lines
         )
+        if hold_id:
+            capture_hold(hold_id, entry=entry, balances=balances)
         _apply(lines, balances)
         return entry, True
 
@@ -84,8 +87,10 @@ def reverse_journal(*, entry, idem_key, description=""):
     )
 
 
-def _hash(type, lines, description, reverses):
+def _hash(type, lines, description, reverses, hold_id):
     body = [type, [asdict(line) for line in lines], description, str(reverses and reverses.id)]
+    if hold_id:
+        body.append(str(hold_id))
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 

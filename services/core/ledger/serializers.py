@@ -1,7 +1,7 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from ledger.models import SORT_CODE, Account, Currency, JournalEntry, Posting
+from ledger.models import SORT_CODE, Account, Currency, Hold, JournalEntry, Posting
 
 # Far above any real payment, far below what a bigint can hold.
 MAX_AMOUNT = 10**15
@@ -52,6 +52,21 @@ class PostJournalSerializer(serializers.Serializer):
     )
     description = serializers.CharField(max_length=140, default="", allow_blank=True)
     lines = LineSerializer(many=True, min_length=2, max_length=20)
+    hold_id = serializers.UUIDField(required=False)
+
+
+class PlaceHoldSerializer(serializers.Serializer):
+    idem_key = serializers.CharField(max_length=100)
+    account_id = serializers.UUIDField()
+    customer_id = serializers.UUIDField()
+    amount_minor = serializers.IntegerField(min_value=1, max_value=MAX_AMOUNT)
+    expires_in = serializers.IntegerField(min_value=1, max_value=7 * 24 * 3600, default=3600)
+
+
+class HoldSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Hold
+        fields = ["id", "account_id", "amount_minor", "status", "expires_at"]
 
 
 class ReverseJournalSerializer(serializers.Serializer):

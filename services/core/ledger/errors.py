@@ -41,3 +41,9 @@ class TooManyAccounts(DomainError):
     status_code = 409
     default_code = "too_many_accounts"
     default_detail = "You already have as many accounts as we allow."
+
+
+class HoldNotActive(DomainError):
+    status_code = 409
+    default_code = "hold_not_active"
+    default_detail = "This hold has already been used, released or has expired."
