@@ -12,7 +12,9 @@ from django.utils import timezone
 from ledgerly_common.http import Refused, Unavailable
 
 from payments import clients
+from payments.errors import NotInReview, TryAgainLater
 from payments.models import Payment
+from payments.services.risk import over_daily_limit, reasons_to_review
 from payments.services.states import move_to
 
 S = Payment.Status
@@ -37,6 +39,24 @@ def advance(payment):
     return True
 
 
+def approve(payment, *, actor, reason):
+    """A person looked at a held-back payment and it can go ahead."""
+    if payment.status != S.IN_REVIEW:
+        raise NotInReview()
+    try:
+        _place_hold(payment, actor=actor, reason=reason)
+    except Unavailable:
+        raise TryAgainLater() from None
+    advance(payment)
+
+
+def reject(payment, *, actor, reason):
+    if payment.status != S.IN_REVIEW or not move_to(
+        payment, S.REJECTED, actor=actor, reason=reason, failure_code="rejected"
+    ):
+        raise NotInReview()
+
+
 def _take_lease(payment):
     now = timezone.now()
     free = Q(leased_until=None) | Q(leased_until__lt=now)
@@ -49,7 +69,16 @@ def _start(payment):
     move_to(payment, S.RISK_CHECK)
 
 
-def place_hold(payment):
+def _check_risk(payment):
+    if over_daily_limit(payment):
+        move_to(payment, S.FAILED, failure_code="daily_limit_reached")
+    elif reasons := reasons_to_review(payment):
+        move_to(payment, S.IN_REVIEW, reason=", ".join(reasons))
+    else:
+        _place_hold(payment)
+
+
+def _place_hold(payment, **approval):
     try:
         hold = clients.core.place_hold(
             idem_key=f"hold:{payment.id}",
@@ -60,7 +89,7 @@ def place_hold(payment):
     except Refused as refusal:
         move_to(payment, S.FAILED, reason=str(refusal.detail), failure_code=refusal.code)
     else:
-        move_to(payment, S.HOLD_PLACED, hold_id=hold["id"])
+        move_to(payment, S.HOLD_PLACED, hold_id=hold["id"], **approval)
 
 
 def _post(payment):
@@ -95,4 +124,4 @@ def _lines(payment):
 
 # In these the payment is still ours to finish
 UNFINISHED = {S.CREATED, S.RISK_CHECK, S.HOLD_PLACED}
-STEPS = {S.CREATED: _start, S.RISK_CHECK: place_hold, S.HOLD_PLACED: _post}
+STEPS = {S.CREATED: _start, S.RISK_CHECK: _check_risk, S.HOLD_PLACED: _post}

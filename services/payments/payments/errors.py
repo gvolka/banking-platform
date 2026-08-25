@@ -65,3 +65,9 @@ class StillWorking(DomainError):
     status_code = 409
     default_code = "still_working"
     default_detail = "This payment is being processed right now. Try again in a few seconds."
+
+
+class NotInReview(DomainError):
+    status_code = 409
+    default_code = "not_in_review"
+    default_detail = "This payment isn't waiting for a review."

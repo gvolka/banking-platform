@@ -40,6 +40,7 @@ def prepare(*, customer_id, source_account_id, amount_minor, reference="", **des
         "destination_account_id": to_id,
         "amount_minor": amount_minor,
         "currency": source["currency"],
+        "between_own_accounts": "payee_id" not in destination,
         "source_text": f"To {to_number}{ending}",
         "destination_text": f"From {source['account_number']}{ending}",
     }

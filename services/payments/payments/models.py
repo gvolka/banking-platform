@@ -25,6 +25,7 @@ class Payment(models.Model):
     destination_account_id = models.UUIDField()
     amount_minor = models.BigIntegerField()
     currency = models.CharField(max_length=3)
+    between_own_accounts = models.BooleanField(default=False)
     # What each side sees on their statement
     source_text = models.CharField(max_length=140, blank=True)
     destination_text = models.CharField(max_length=140, blank=True)
