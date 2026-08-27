@@ -22,8 +22,10 @@ x-worker: &worker
   restart: unless-stopped
   # The API container runs the migrations, so wait for it
   depends_on:
+    identity: { condition: service_healthy }
     core: { condition: service_healthy }
     payments: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
   volumes:
     - jwt-public:/keys/public:ro
 
@@ -33,6 +35,7 @@ x-env: &env
   DJANGO_ALLOWED_HOSTS: "*"
   REDIS_URL: redis://redis:6379/0
   INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
+  KAFKA_SERVERS: redpanda:9092
 
 services:
   postgres:
@@ -58,6 +61,20 @@ services:
       timeout: 3s
       retries: 30
 
+  # Speaks the Kafka protocol, but starts in a second and needs no ZooKeeper
+  redpanda:
+    image: redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda start --mode dev-container --smp 1 --memory 512M
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+    ports: ["127.0.0.1:19092:19092"]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --exit-when-healthy"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
   # Makes the token signing keys on first run. Only Identity can see the private one.
   keygen:
     build:
@@ -78,7 +95,7 @@ services:
       dockerfile: docker/service.Dockerfile
       args: { SERVICE: identity }
     command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 4 --threads 4"
-    environment:
+    environment: &identity-env
       <<: *env
       DATABASE_URL: postgres://identity:identity@postgres:5432/identity
       # Decodes to "development-only-encryption-key!"
@@ -87,7 +104,7 @@ services:
     volumes:
       - jwt-private:/keys/private:ro
       - jwt-public:/keys/public:ro
-    ports: ["127.0.0.1:8002:8000"]
+    ports: ["127.0.0.1:8102:8000"]
 
   core:
     <<: *service
@@ -100,7 +117,7 @@ services:
     environment: &core-env
       <<: *env
       DATABASE_URL: postgres://core:core@postgres:5432/core
-    ports: ["127.0.0.1:8001:8000"]
+    ports: ["127.0.0.1:8101:8000"]
 
   payments:
     <<: *service
@@ -115,7 +132,7 @@ services:
       DATABASE_URL: postgres://payments:payments@postgres:5432/payments
       CORE_URL: http://core:8000
       IDENTITY_URL: http://identity:8000
-    ports: ["127.0.0.1:8003:8000"]
+    ports: ["127.0.0.1:8103:8000"]
 
   core-worker:
     <<: *worker
@@ -127,6 +144,27 @@ services:
     <<: *worker
     image: ledgerly-payments
     command: python manage.py resume_payments --every 10
+    environment: *payments-env
+
+  identity-relay:
+    <<: *worker
+    volumes:
+      - jwt-private:/keys/private:ro
+      - jwt-public:/keys/public:ro
+    image: ledgerly-identity
+    command: python manage.py publish_outbox
+    environment: *identity-env
+
+  core-relay:
+    <<: *worker
+    image: ledgerly-core
+    command: python manage.py publish_outbox
+    environment: *core-env
+
+  payments-relay:
+    <<: *worker
+    image: ledgerly-payments
+    command: python manage.py publish_outbox
     environment: *payments-env
 
 volumes:

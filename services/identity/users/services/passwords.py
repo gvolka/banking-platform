@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db import transaction
+from ledgerly_common.outbox.events import emit
 
 from users.errors import ResetLinkExpired
 from users.models import User
@@ -41,3 +42,4 @@ def change(user, new_password):
     user.set_password(new_password)
     user.save()
     tokens.end_all_sessions(user)
+    emit("PasswordChanged", user.id)

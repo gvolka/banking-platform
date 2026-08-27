@@ -24,6 +24,7 @@ COMMON_APPS = [
     "django.contrib.auth",
     "rest_framework",
     "drf_spectacular",
+    "ledgerly_common.outbox",
 ]
 
 MIDDLEWARE = [
@@ -61,6 +62,9 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "TOKEN_USER_CLASS": "ledgerly_common.user_auth.Principal",
 }
+
+KAFKA_SERVERS = env.str("KAFKA_SERVERS", default="localhost:19092")
+EVENTS_TOPIC = env.str("EVENTS_TOPIC", default="ledgerly.events.v1")
 
 EMAIL_HOST = env.str("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)

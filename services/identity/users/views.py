@@ -1,5 +1,7 @@
 from django.contrib.auth import authenticate
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
+from ledgerly_common.outbox.events import emit
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -40,7 +42,10 @@ class SignUpView(APIView):
 
     @extend_schema(request=SignUpSerializer, responses={201: UserSerializer})
     def post(self, request):
-        user = User.objects.create_user(**validated(SignUpSerializer, request))
+        data = validated(SignUpSerializer, request)
+        with transaction.atomic():
+            user = User.objects.create_user(**data)
+            emit("UserRegistered", user.id, email=user.email)
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 

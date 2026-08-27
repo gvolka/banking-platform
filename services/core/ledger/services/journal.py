@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 
 from django.db import IntegrityError, transaction
+from ledgerly_common.outbox.events import emit
 
 from ledger.errors import (
     AccountNotActive,
@@ -67,6 +68,7 @@ def post_journal(*, idem_key, type, lines, description="", reverses=None, hold_i
         if hold_id:
             capture_hold(hold_id, entry=entry, balances=balances)
         _apply(lines, balances)
+        _announce(entry, lines, accounts)
         return entry, True
 
 
@@ -138,3 +140,23 @@ def _apply(lines, balances):
             raise InsufficientFunds(account_id=str(balance.account_id))
         balance.version += 1
         balance.save()
+
+
+def _announce(entry, lines, accounts):
+    emit(
+        "JournalPosted",
+        entry.id,
+        type=entry.type,
+        reverses_id=entry.reverses_id,
+        lines=[
+            {
+                "account_id": line.account_id,
+                "account_number": accounts[line.account_id].account_number,
+                "customer_id": accounts[line.account_id].customer_id,
+                "amount_minor": line.amount_minor,
+                "currency": accounts[line.account_id].currency,
+                "description": line.description,
+            }
+            for line in lines
+        ],
+    )
