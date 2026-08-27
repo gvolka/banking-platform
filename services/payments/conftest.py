@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import pytest
@@ -59,7 +60,7 @@ def payee(db, bob):
 
 @pytest.fixture
 def send(api_as, mine, payee):
-    def _send(amount=2_500, who=ALICE, key=None, **changes):
+    def _send(amount=2_500, who=ALICE, key=None, mfa_at="now", **changes):
         body = {
             "source_account_id": mine["id"],
             "payee_id": str(payee.id),
@@ -67,7 +68,8 @@ def send(api_as, mine, payee):
             "reference": "Dinner",
         } | changes
         body = {key: value for key, value in body.items() if value is not None}
-        return api_as(who).post(
+        mfa_at = time.time() if mfa_at == "now" else mfa_at
+        return api_as(who, mfa_at=mfa_at).post(
             "/v1/transfers", body, HTTP_IDEMPOTENCY_KEY=str(key or uuid.uuid4())
         )
 

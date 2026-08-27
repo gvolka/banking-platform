@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from ledgerly_common.user_auth import IsVerifiedCustomer
@@ -8,7 +9,7 @@ from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from payments.errors import KeyMissing, PaymentFailed, StillWorking
+from payments.errors import KeyMissing, PaymentFailed, StepUpNeeded, StillWorking
 from payments.models import Payee, Payment
 from payments.serializers import (
     AddPayeeSerializer,
@@ -93,6 +94,7 @@ class PayOnceAPI:
         record = idempotency.find(customer_id, key, request_hash)
         if record is None:
             fields = prepare(customer_id=customer_id, **data)
+            self.check_step_up(fields)
             record = idempotency.create_payment(customer_id, key, request_hash, fields)
 
         payment = record.payment
@@ -102,6 +104,14 @@ class PayOnceAPI:
         if payment.status not in engine.UNFINISHED:
             body = idempotency.save_response(record, code, body)
         return Response(body, status=code)
+
+    def check_step_up(self, fields):
+        """A stolen session alone shouldn't be enough to send a large amount away."""
+        threshold = settings.STEP_UP_AMOUNT_MINOR
+        if fields["amount_minor"] < threshold or fields["between_own_accounts"]:
+            return
+        if not self.request.user.confirmed_mfa_within(settings.STEP_UP_LASTS_SECONDS):
+            raise StepUpNeeded(threshold_minor=threshold)
 
 
 IDEMPOTENCY_KEY = OpenApiParameter(

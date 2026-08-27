@@ -10,3 +10,7 @@ IDENTITY_URL = env.str("IDENTITY_URL", default="http://localhost:8002")
 DAILY_LIMIT_MINOR = env.int("DAILY_LIMIT_MINOR", default=20_000_00)
 REVIEW_AMOUNT_MINOR = env.int("REVIEW_AMOUNT_MINOR", default=5_000_00)
 REVIEW_PAYMENTS_IN_10_MIN = env.int("REVIEW_PAYMENTS_IN_10_MIN", default=5)
+
+# At or above this, the customer has to have typed a one-time code in the last few minutes
+STEP_UP_AMOUNT_MINOR = env.int("STEP_UP_AMOUNT_MINOR", default=500_00)
+STEP_UP_LASTS_SECONDS = 5 * 60

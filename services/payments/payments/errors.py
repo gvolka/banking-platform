@@ -71,3 +71,9 @@ class NotInReview(DomainError):
     status_code = 409
     default_code = "not_in_review"
     default_detail = "This payment isn't waiting for a review."
+
+
+class StepUpNeeded(DomainError):
+    status_code = 403
+    default_code = "step_up_needed"
+    default_detail = "Enter a code from your authenticator app to send this much."
