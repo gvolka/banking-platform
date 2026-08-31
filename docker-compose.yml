@@ -36,6 +36,7 @@ x-env: &env
   REDIS_URL: redis://redis:6379/0
   INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
   KAFKA_SERVERS: redpanda:9092
+  EMAIL_HOST: mailpit
 
 services:
   postgres:
@@ -74,6 +75,11 @@ services:
       interval: 3s
       timeout: 5s
       retries: 30
+
+  # Catches every email instead of sending it. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
 
   # Makes the token signing keys on first run. Only Identity can see the private one.
   keygen:
@@ -166,6 +172,25 @@ services:
     image: ledgerly-payments
     command: python manage.py publish_outbox
     environment: *payments-env
+
+  notifications:
+    image: ledgerly-notifications
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: notifications }
+    command: sh -c "python manage.py migrate --noinput && exec python manage.py consume"
+    restart: unless-stopped
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://notifications:notifications@postgres:5432/notifications
+      FIELD_ENCRYPTION_KEYS: ZGV2ZWxvcG1lbnQtb25seS1lbmNyeXB0aW9uLWtleSE=
+    depends_on:
+      postgres: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+      keygen: { condition: service_completed_successfully }
+    volumes:
+      - jwt-public:/keys/public:ro
 
 volumes:
   postgres-data:

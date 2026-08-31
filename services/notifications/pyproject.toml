@@ -1,0 +1,17 @@
+[project]
+name = "ledgerly-notifications"
+version = "0.1.0"
+description = "Notifications: reads events from Kafka and emails customers"
+requires-python = ">=3.13"
+dependencies = ["ledgerly-common"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ledgerly-common = { workspace = true }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+addopts = "-p ledgerly_common.testing -q"
+pythonpath = ["."]

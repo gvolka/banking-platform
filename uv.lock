@@ -12,6 +12,7 @@ members = [
     "ledgerly-common",
     "ledgerly-core",
     "ledgerly-identity",
+    "ledgerly-notifications",
     "ledgerly-payments",
 ]
 
@@ -628,6 +629,17 @@ requires-dist = [
     { name = "django-otp" },
     { name = "ledgerly-common", editable = "libs/common" },
 ]
+
+[[package]]
+name = "ledgerly-notifications"
+version = "0.1.0"
+source = { virtual = "services/notifications" }
+dependencies = [
+    { name = "ledgerly-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "ledgerly-common", editable = "libs/common" }]
 
 [[package]]
 name = "ledgerly-payments"
