@@ -110,7 +110,6 @@ services:
     volumes:
       - jwt-private:/keys/private:ro
       - jwt-public:/keys/public:ro
-    ports: ["127.0.0.1:8102:8000"]
 
   core:
     <<: *service
@@ -123,7 +122,6 @@ services:
     environment: &core-env
       <<: *env
       DATABASE_URL: postgres://core:core@postgres:5432/core
-    ports: ["127.0.0.1:8101:8000"]
 
   payments:
     <<: *service
@@ -138,7 +136,23 @@ services:
       DATABASE_URL: postgres://payments:payments@postgres:5432/payments
       CORE_URL: http://core:8000
       IDENTITY_URL: http://identity:8000
-    ports: ["127.0.0.1:8103:8000"]
+
+  # The only way in from outside
+  gateway:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    volumes:
+      - ./docker/gateway:/etc/nginx/templates:ro
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      identity: { condition: service_healthy }
+      core: { condition: service_healthy }
+      payments: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   core-worker:
     <<: *worker

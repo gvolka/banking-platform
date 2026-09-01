@@ -26,16 +26,18 @@ def handle(event):
 def send_waiting(limit=100):
     """Email everything not sent yet. If the mail server is down they simply stay waiting."""
     sent = 0
-    for notification in Notification.objects.filter(sent_at=None).order_by("id")[:limit]:
+    reachable = Contact.objects.values("customer_id")
+    waiting = Notification.objects.filter(sent_at=None, customer_id__in=reachable)
+    for notification in waiting.order_by("id")[:limit]:
         with transaction.atomic():
             row = (
                 Notification.objects.select_for_update(skip_locked=True)
                 .filter(id=notification.id, sent_at=None)
                 .first()
             )
-            contact = row and Contact.objects.filter(customer_id=row.customer_id).first()
-            if contact is None:
-                continue
+            if row is None:
+                continue  # another worker has it
+            contact = Contact.objects.get(customer_id=row.customer_id)
             send_mail(row.subject, row.body, None, [contact.email])
             row.sent_at = timezone.now()
             row.save()
