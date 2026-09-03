@@ -1,6 +1,6 @@
 from django.db import IntegrityError, transaction
 
-from ledger.errors import TooManyAccounts
+from ledger.errors import AccountNotActive, AccountNotFound, TooManyAccounts
 from ledger.models import Account, AccountBalance
 
 MAX_ACCOUNTS_PER_CUSTOMER = 10
@@ -56,3 +56,20 @@ def lock_balances(account_ids):
         .order_by("account_id")
     )
     return {str(balance.account_id): balance for balance in balances}
+
+
+@transaction.atomic
+def set_frozen(account_id, frozen):
+    """Stop money leaving an account, or allow it again. Money can still come in."""
+    balance = lock_balances([account_id]).get(str(account_id))
+    if balance is None or balance.account.kind != Account.Kind.CUSTOMER:
+        raise AccountNotFound()
+    account = balance.account
+    before, after = Account.Status.ACTIVE, Account.Status.FROZEN
+    if not frozen:
+        before, after = after, before
+    if account.status != before:
+        raise AccountNotActive(f"This account is {account.status}.", status=account.status)
+    account.status = after
+    account.save()
+    return account

@@ -25,6 +25,7 @@ COMMON_APPS = [
     "rest_framework",
     "drf_spectacular",
     "ledgerly_common.outbox",
+    "ledgerly_common.audit",
 ]
 
 MIDDLEWARE = [
