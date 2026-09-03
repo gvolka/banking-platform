@@ -18,8 +18,9 @@ from ledger.serializers import (
     PlaceHoldSerializer,
     PostJournalSerializer,
     ReverseJournalSerializer,
+    SystemAccountSerializer,
 )
-from ledger.services.accounts import open_account
+from ledger.services.accounts import open_account, system_account
 from ledger.services.holds import place_hold, release_hold
 from ledger.services.journal import Line, post_journal, reverse_journal
 
@@ -45,6 +46,15 @@ class AccountsView(InternalAPI, APIView):
 class AccountView(InternalAPI, RetrieveAPIView):
     queryset = Account.objects.select_related("balance")
     serializer_class = AccountSerializer
+
+
+class SystemAccountView(InternalAPI, APIView):
+    """The bank's own account for a purpose, such as card clearing."""
+
+    @extend_schema(request=SystemAccountSerializer, responses=AccountSerializer)
+    def post(self, request):
+        account = system_account(**validated(SystemAccountSerializer, request))
+        return Response(AccountSerializer(account).data)
 
 
 class HoldsView(InternalAPI, APIView):

@@ -82,3 +82,10 @@ def test_find_an_account_by_its_numbers(service_api):
     assert found.json()["id"] == account["id"]
     assert service_api.get(find.format("123456", account["account_number"])).status_code == 404
     assert service_api.get(find.format("000000", bank.account_number)).status_code == 404
+
+
+def test_system_accounts_can_be_looked_up_by_purpose(service_api):
+    body = {"code": "card_clearing", "currency": "EUR"}
+    first, again = (service_api.post("/internal/accounts/system", body).json() for _ in range(2))
+    assert first["id"] == again["id"]
+    assert first["customer_id"] is None

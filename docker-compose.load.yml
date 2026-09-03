@@ -1,0 +1,23 @@
+# Loosens the limits that exist to stop exactly this kind of traffic, and adds k6.
+#   docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --wait
+#   docker compose -f docker-compose.yml -f docker-compose.load.yml run --rm k6
+services:
+  identity:
+    environment:
+      THROTTLE_SCALE: 1000
+  core:
+    environment:
+      THROTTLE_SCALE: 1000
+  payments:
+    environment:
+      THROTTLE_SCALE: 1000
+      REVIEW_PAYMENTS_IN_10_MIN: 1000000
+
+  k6:
+    image: grafana/k6:latest
+    profiles: [load]
+    command: run /load/transfers.js
+    environment:
+      INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
+    volumes:
+      - ./load:/load:ro

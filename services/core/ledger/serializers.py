@@ -39,6 +39,11 @@ class OpenAccountSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=60)
 
 
+class SystemAccountSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=Account.SystemCode)
+    currency = serializers.ChoiceField(choices=Currency)
+
+
 class LineSerializer(serializers.Serializer):
     account_id = serializers.UUIDField()
     amount_minor = serializers.IntegerField(min_value=-MAX_AMOUNT, max_value=MAX_AMOUNT)

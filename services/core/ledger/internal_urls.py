@@ -4,6 +4,7 @@ from ledger import internal_views as views
 
 urlpatterns = [
     path("accounts", views.AccountsView.as_view()),
+    path("accounts/system", views.SystemAccountView.as_view()),
     path("accounts/<uuid:pk>", views.AccountView.as_view()),
     path(
         "accounts/by-number/<str:sort_code>/<str:account_number>",
