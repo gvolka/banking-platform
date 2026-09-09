@@ -21,6 +21,9 @@ class CoreClient(ServiceClient):
     def post_journal(self, **body):
         return self.post("/internal/journals", body)
 
+    def reverse_journal(self, journal_id, **body):
+        return self.post(f"/internal/journals/{journal_id}/reverse", body)
+
 
 class IdentityClient(ServiceClient):
     def match_name(self, customer_id, name):

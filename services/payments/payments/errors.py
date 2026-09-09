@@ -77,3 +77,9 @@ class StepUpNeeded(DomainError):
     status_code = 403
     default_code = "step_up_needed"
     default_detail = "Enter a code from your authenticator app to send this much."
+
+
+class NotPosted(DomainError):
+    status_code = 409
+    default_code = "not_posted"
+    default_detail = "Only a payment that went through can be reversed."

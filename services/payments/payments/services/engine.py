@@ -12,7 +12,7 @@ from django.utils import timezone
 from ledgerly_common.http import Refused, Unavailable
 
 from payments import clients
-from payments.errors import NotInReview, TryAgainLater
+from payments.errors import NotInReview, NotPosted, TryAgainLater
 from payments.models import Payment
 from payments.services.risk import over_daily_limit, reasons_to_review
 from payments.services.states import move_to
@@ -55,6 +55,18 @@ def reject(payment, *, actor, reason):
         payment, S.REJECTED, actor=actor, reason=reason, failure_code="rejected"
     ):
         raise NotInReview()
+
+
+def reverse(payment, *, actor, reason):
+    """Give the money back with a new journal entry. The original stays in the ledger."""
+    if payment.status != S.POSTED:
+        raise NotPosted()
+    try:
+        journal = clients.core.reverse_journal(payment.journal_id, idem_key=f"reverse:{payment.id}")
+    except Unavailable:
+        raise TryAgainLater() from None
+    # A refusal, such as the money being spent already, goes back to the admin as it is
+    move_to(payment, S.REVERSED, actor=actor, reason=reason, reversal_journal_id=journal["id"])
 
 
 def _take_lease(payment):

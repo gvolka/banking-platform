@@ -25,7 +25,7 @@ def test_the_history_shows_every_step():
 
 @pytest.mark.parametrize("start", Payment.Status.values)
 def test_only_the_drawn_arrows_are_allowed(start):
-    payment = make_payment(status=start, journal_id=uuid.uuid4())
+    payment = make_payment(status=start, journal_id=uuid.uuid4(), reversal_journal_id=uuid.uuid4())
     for status in set(Payment.Status.values) - ALLOWED[start]:
         with pytest.raises(IllegalMove):
             move_to(payment, status)

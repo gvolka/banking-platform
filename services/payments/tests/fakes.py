@@ -91,6 +91,15 @@ class FakeCore:
         self._break("post:after")
         return self.journals[idem_key]
 
+    def reverse_journal(self, journal_id, *, idem_key):
+        self._break("reverse:before")
+        original = next(j for j in self.journals.values() if j["id"] == str(journal_id))
+        lines = [line | {"amount_minor": -line["amount_minor"]} for line in original["lines"]]
+        for line in lines:
+            if self.balances[line["account_id"]] + line["amount_minor"] < 0:
+                raise refused("insufficient_funds")
+        return self.post_journal(idem_key=idem_key, lines=lines)
+
 
 class FakeIdentity:
     def __init__(self):

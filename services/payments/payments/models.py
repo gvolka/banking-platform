@@ -35,6 +35,7 @@ class Payment(models.Model):
     failure_code = models.CharField(max_length=40, blank=True)
     hold_id = models.UUIDField(null=True, blank=True)
     journal_id = models.UUIDField(null=True, blank=True)
+    reversal_journal_id = models.UUIDField(null=True, blank=True)
     # Whoever is working on this payment right now has it until then
     leased_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -54,6 +55,10 @@ class Payment(models.Model):
             models.CheckConstraint(
                 name="posted_payments_have_a_journal",
                 condition=~Q(status__in=["posted", "reversed"]) | Q(journal_id__isnull=False),
+            ),
+            models.CheckConstraint(
+                name="reversed_payments_have_a_reversal",
+                condition=~Q(status="reversed") | Q(reversal_journal_id__isnull=False),
             ),
         ]
 
