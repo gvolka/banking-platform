@@ -98,6 +98,13 @@ class CreateMyAccountSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=60)
 
 
+class TransactionFilterSerializer(serializers.Serializer):
+    q = serializers.CharField(max_length=60, required=False, help_text="Part of the description")
+    direction = serializers.ChoiceField(["in", "out"], required=False)
+    since = serializers.DateField(required=False)
+    until = serializers.DateField(required=False, help_text="Including this day")
+
+
 class TransactionSerializer(serializers.ModelSerializer):
     type = serializers.CharField(source="journal.type", read_only=True)
 
