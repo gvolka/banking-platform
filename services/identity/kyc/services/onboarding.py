@@ -14,6 +14,12 @@ class AlreadySubmitted(DomainError):
     default_detail = "Your details were already sent."
 
 
+class NothingToDecide(DomainError):
+    status_code = 409
+    default_code = "not_in_review"
+    default_detail = "This customer isn't waiting for a review."
+
+
 def submit(user, *, full_name, date_of_birth, address):
     details = {
         "full_name": " ".join(full_name.split()),
@@ -48,6 +54,18 @@ def status_of(user):
     """Goes into the access token, so other services know without having to ask."""
     profile = CustomerProfile.objects.filter(user=user).only("kyc_status").first()
     return profile.kyc_status if profile else "not_started"
+
+
+@transaction.atomic
+def decide(user_id, outcome):
+    """A person settles a check that the provider or the sanctions list couldn't."""
+    profile = CustomerProfile.objects.select_for_update().filter(user_id=user_id).first()
+    if profile is None or profile.kyc_status != CustomerProfile.Status.IN_REVIEW:
+        raise NothingToDecide()
+    profile.kyc_status = outcome
+    profile.save()
+    announce(profile)
+    return profile
 
 
 def announce(profile):
