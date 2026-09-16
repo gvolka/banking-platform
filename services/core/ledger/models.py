@@ -194,3 +194,18 @@ class Hold(models.Model):
 
     def __str__(self):
         return f"{self.status} {self.amount_minor}"
+
+
+class Reconciliation(models.Model):
+    """The result of one check that the books balance."""
+
+    ran_at = models.DateTimeField(auto_now_add=True)
+    ok = models.BooleanField()
+    postings_checked = models.BigIntegerField()
+    problems = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.ran_at:%Y-%m-%d %H:%M} {'ok' if self.ok else 'PROBLEMS'}"

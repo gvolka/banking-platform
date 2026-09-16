@@ -1,11 +1,15 @@
+from drf_spectacular.utils import extend_schema
 from ledgerly_common.audit.api import AdminAction
 from ledgerly_common.user_auth import IsAdmin
 from rest_framework import serializers
 from rest_framework.generics import ListAPIView
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from ledger.models import Account
+from ledger.models import Account, Reconciliation
 from ledger.serializers import AccountSerializer
 from ledger.services.accounts import set_frozen
+from ledger.services.reconciliation import reconcile
 
 
 class AccountsView(ListAPIView):
@@ -38,3 +42,23 @@ class UnfreezeView(AdminAction):
 
     def act(self, pk, reason):
         return set_frozen(pk, False)
+
+
+class ReconciliationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Reconciliation
+        fields = ["id", "ran_at", "ok", "postings_checked", "problems"]
+
+
+class ReconciliationView(APIView):
+    """The latest checks of the books, and a way to run one now."""
+
+    permission_classes = [IsAdmin]
+
+    @extend_schema(responses=ReconciliationSerializer(many=True))
+    def get(self, request):
+        return Response(ReconciliationSerializer(Reconciliation.objects.all()[:30], many=True).data)
+
+    @extend_schema(request=None, responses=ReconciliationSerializer)
+    def post(self, request):
+        return Response(ReconciliationSerializer(reconcile()).data)

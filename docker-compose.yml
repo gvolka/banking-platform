@@ -160,6 +160,13 @@ services:
     command: python manage.py expire_holds --every 60
     environment: *core-env
 
+  # Nightly in production. Hourly here, so there is something to look at.
+  core-reconcile:
+    <<: *worker
+    image: ledgerly-core
+    command: python manage.py reconcile --every 3600
+    environment: *core-env
+
   payments-worker:
     <<: *worker
     image: ledgerly-payments

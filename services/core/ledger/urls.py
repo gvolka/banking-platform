@@ -24,6 +24,7 @@ urlpatterns = [
         views.StatementView.as_view(),
     ),
     path("admin/accounts", admin_views.AccountsView.as_view()),
+    path("admin/reconciliation", admin_views.ReconciliationView.as_view()),
     path("admin/accounts/<uuid:pk>/freeze", admin_views.FreezeView.as_view()),
     path("admin/accounts/<uuid:pk>/unfreeze", admin_views.UnfreezeView.as_view()),
 ]
