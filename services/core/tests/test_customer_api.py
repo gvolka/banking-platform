@@ -55,3 +55,13 @@ def test_transactions_come_newest_first_in_pages(api_as):
 
 def test_a_customer_token_does_not_open_the_internal_api(api_as):
     assert api_as(ALICE).post("/internal/journals", {}).status_code in (401, 403)
+
+
+def test_export_has_my_transactions_and_nobody_elses(api_as):
+    account = open_account(customer_id=ALICE, currency="GBP", name="Main")
+    other = open_account(customer_id=BOB, currency="GBP", name="Main")
+    move(system_account("suspense", "GBP"), account, 5)
+    move(system_account("suspense", "GBP"), other, 7)
+    accounts = api_as(ALICE).get("/v1/me/export").json()["accounts"]
+    assert [row["amount_minor"] for row in accounts[0]["transactions"]] == [5]
+    assert len(accounts) == 1

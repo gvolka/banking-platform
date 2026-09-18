@@ -6,6 +6,7 @@ urlpatterns = [
     path("transfers", views.TransfersView.as_view()),
     path("payments", views.PaymentsView.as_view()),
     path("payments/<uuid:pk>", views.PaymentView.as_view()),
+    path("me/export", views.ExportView.as_view()),
     path("admin/payments", admin_views.PaymentsView.as_view()),
     path("admin/payments/<uuid:pk>", admin_views.PaymentView.as_view()),
     path("admin/payments/<uuid:pk>/approve", admin_views.ApproveView.as_view()),

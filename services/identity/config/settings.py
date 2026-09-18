@@ -30,3 +30,8 @@ AUTH_PASSWORD_VALIDATORS = [
         ("NumericPasswordValidator", {}),
     ]
 ]
+
+EXPORT_FROM = {
+    "core": env.str("CORE_URL", default="http://localhost:8101"),
+    "payments": env.str("PAYMENTS_URL", default="http://localhost:8103"),
+}

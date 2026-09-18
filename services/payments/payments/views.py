@@ -3,7 +3,7 @@ import uuid
 from django.conf import settings
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from ledgerly_common.user_auth import IsVerifiedCustomer
+from ledgerly_common.user_auth import IsCustomer, IsVerifiedCustomer
 from rest_framework import generics, status
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
@@ -152,3 +152,20 @@ class PaymentsView(MyPaymentsMixin, generics.ListAPIView):
 
 class PaymentView(MyPaymentsMixin, generics.RetrieveAPIView):
     serializer_class = PaymentDetailSerializer
+
+
+class ExportView(APIView):
+    """Our part of "export my data". Identity collects it from every service."""
+
+    permission_classes = [IsCustomer]
+
+    @extend_schema(responses=dict)
+    def get(self, request):
+        mine = {"customer_id": request.user.customer_id}
+        payments = Payment.objects.filter(**mine).prefetch_related("events")
+        return Response(
+            {
+                "payees": PayeeSerializer(Payee.objects.filter(**mine), many=True).data,
+                "payments": PaymentDetailSerializer(payments, many=True).data,
+            }
+        )

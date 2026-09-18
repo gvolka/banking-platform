@@ -38,7 +38,7 @@ class ServiceClient:
         """Only post what is safe to repeat: this retries when it can't tell what happened."""
         return self._call("POST", path, json=body or {}, **options)
 
-    def _call(self, method, path, **options):
+    def _call(self, method, path, headers=None, **options):
         for attempt in range(self.attempts):
             if attempt:
                 # Twice as long each time, and random so that callers don't all return at once
@@ -47,7 +47,7 @@ class ServiceClient:
                 response = self.session.request(
                     method,
                     self.base_url + path,
-                    headers=service_headers(self.name),
+                    headers=headers or service_headers(self.name),
                     timeout=CONNECT_AND_READ_TIMEOUT,
                     **options,
                 )

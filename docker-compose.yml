@@ -104,6 +104,8 @@ services:
     environment: &identity-env
       <<: *env
       DATABASE_URL: postgres://identity:identity@postgres:5432/identity
+      CORE_URL: http://core:8000
+      PAYMENTS_URL: http://payments:8000
       # Decodes to "development-only-encryption-key!"
       FIELD_ENCRYPTION_KEYS: ZGV2ZWxvcG1lbnQtb25seS1lbmNyeXB0aW9uLWtleSE=
       JWT_PRIVATE_KEY_FILE: /keys/private/jwt.pem

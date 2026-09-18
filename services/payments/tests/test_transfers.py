@@ -72,3 +72,10 @@ def test_i_only_see_my_own_payments(send, api_as):
     stranger = api_as(uuid.uuid4())
     assert stranger.get(f"/v1/payments/{payment_id}").status_code == 404
     assert stranger.get("/v1/payments").json()["results"] == []
+
+
+def test_export_has_my_payments_and_nobody_elses(send, api_as):
+    send()
+    mine = api_as(ALICE).get("/v1/me/export").json()
+    assert (len(mine["payees"]), len(mine["payments"])) == (1, 1)
+    assert api_as(uuid.uuid4()).get("/v1/me/export").json() == {"payees": [], "payments": []}

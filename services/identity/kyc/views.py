@@ -14,6 +14,7 @@ from kyc.serializers import (
     SubmitKycSerializer,
 )
 from kyc.services import onboarding
+from kyc.services.export import export_everything
 from kyc.services.names import match_name
 
 
@@ -36,3 +37,11 @@ class NameMatchView(InternalAPI, APIView):
     def post(self, request, user_id):
         result, name = match_name(user_id, validated(NameSerializer, request)["name"])
         return Response({"result": result, "name": name})
+
+
+class ExportView(CurrentUserAPI, APIView):
+    @extend_schema(responses=dict)
+    def get(self, request):
+        everything = export_everything(self.current_user(), request.headers["Authorization"])
+        download = {"Content-Disposition": 'attachment; filename="ledgerly-my-data.json"'}
+        return Response(everything, headers=download)

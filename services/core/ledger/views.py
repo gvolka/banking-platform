@@ -120,3 +120,22 @@ class StatementView(MyAccountsMixin, APIView):
             content_type=content_type,
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
+
+
+class ExportView(MyAccountsMixin, APIView):
+    """Our part of "export my data". Identity collects it from every service."""
+
+    permission_classes = [IsCustomer]
+
+    @extend_schema(responses=dict)
+    def get(self, request):
+        accounts = self.my_accounts().prefetch_related("postings__journal")
+        return Response(
+            {
+                "accounts": [
+                    AccountSerializer(account).data
+                    | {"transactions": TransactionSerializer(account.postings, many=True).data}
+                    for account in accounts
+                ]
+            }
+        )

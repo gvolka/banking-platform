@@ -23,6 +23,7 @@ urlpatterns = [
         "accounts/<uuid:pk>/statements/<int:year>-<int:month>.<extension:extension>",
         views.StatementView.as_view(),
     ),
+    path("me/export", views.ExportView.as_view()),
     path("admin/accounts", admin_views.AccountsView.as_view()),
     path("admin/reconciliation", admin_views.ReconciliationView.as_view()),
     path("admin/accounts/<uuid:pk>/freeze", admin_views.FreezeView.as_view()),
