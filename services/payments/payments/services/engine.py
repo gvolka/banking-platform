@@ -14,6 +14,7 @@ from ledgerly_common.http import Refused, Unavailable
 from payments import clients
 from payments.errors import NotInReview, NotPosted, TryAgainLater
 from payments.models import Payment
+from payments.services import fx
 from payments.services.risk import over_daily_limit, reasons_to_review
 from payments.services.states import move_to
 
@@ -120,6 +121,8 @@ def _post(payment):
 
 
 def _lines(payment):
+    if payment.kind == Payment.Kind.FX:
+        return fx.journal_lines(payment)
     return [
         {
             "account_id": str(payment.source_account_id),

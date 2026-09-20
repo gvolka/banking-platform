@@ -89,3 +89,27 @@ class BadSignature(DomainError):
     status_code = 400
     default_code = "bad_signature"
     default_detail = "This webhook wasn't signed by the card provider."
+
+
+class QuoteExpired(DomainError):
+    status_code = 409
+    default_code = "quote_expired"
+    default_detail = "This rate has expired. Get a new one."
+
+
+class QuoteUsed(DomainError):
+    status_code = 409
+    default_code = "quote_used"
+    default_detail = "This rate was already used."
+
+
+class TooSmallToExchange(DomainError):
+    status_code = 422
+    default_code = "too_small"
+    default_detail = "That is too little to exchange."
+
+
+class SameCurrency(DomainError):
+    status_code = 422
+    default_code = "same_currency"
+    default_detail = "Choose two accounts in different currencies."

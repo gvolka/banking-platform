@@ -72,9 +72,38 @@ class StandingOrder(models.Model):
         return f"{self.frequency} {self.id}"
 
 
+class FxQuote(models.Model):
+    """A price we promised a customer for a short while."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer_id = models.UUIDField()
+    sell_account_id = models.UUIDField()
+    sell_currency = models.CharField(max_length=3)
+    sell_minor = models.BigIntegerField()
+    buy_account_id = models.UUIDField()
+    buy_currency = models.CharField(max_length=3)
+    buy_minor = models.BigIntegerField()
+    revenue_minor = models.BigIntegerField()
+    rate = models.DecimalField(max_digits=12, decimal_places=6)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                name="fx_amounts_make_sense",
+                condition=Q(sell_minor__gt=0, buy_minor__gt=0, revenue_minor__gte=0),
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.sell_currency}/{self.buy_currency} {self.rate}"
+
+
 class Payment(models.Model):
     class Kind(models.TextChoices):
         TRANSFER = "transfer"
+        FX = "fx"
 
     class Status(models.TextChoices):
         CREATED = "created"
@@ -110,6 +139,10 @@ class Payment(models.Model):
         StandingOrder, null=True, blank=True, on_delete=models.SET_NULL
     )
     due_date = models.DateField(null=True, blank=True)
+    # One-to-one, so the database itself stops a quote from being used twice
+    quote = models.OneToOneField(
+        "FxQuote", null=True, blank=True, on_delete=models.PROTECT, related_name="payment"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

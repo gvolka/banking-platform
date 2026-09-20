@@ -86,6 +86,11 @@ class FakeCore:
     def post_journal(self, *, idem_key, lines, hold_id=None, **_):
         self._break("post:before")
         if idem_key not in self.journals:
+            totals = {}
+            for line in lines:
+                currency = self.accounts[line["account_id"]]["currency"]
+                totals[currency] = totals.get(currency, 0) + line["amount_minor"]
+            assert not any(totals.values()), "the lines must balance in each currency"
             for line in lines:
                 status = self.accounts[line["account_id"]]["status"]
                 if status != "active":

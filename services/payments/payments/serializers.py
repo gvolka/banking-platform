@@ -1,7 +1,14 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from payments.models import Payee, Payment, PaymentEvent, StandingOrder, TopUp
+from payments.models import (
+    FxQuote,
+    Payee,
+    Payment,
+    PaymentEvent,
+    StandingOrder,
+    TopUp,
+)
 
 
 class CheckPayeeSerializer(serializers.Serializer):
@@ -137,3 +144,33 @@ class TopUpSerializer(serializers.ModelSerializer):
         model = TopUp
         fields = ["id", "account_id", "amount_minor", "currency", "status", "created_at"]
         read_only_fields = fields
+
+
+class FxQuoteSerializer(serializers.ModelSerializer):
+    sell_minor = serializers.IntegerField(min_value=1, max_value=10**10)
+
+    class Meta:
+        model = FxQuote
+        fields = [
+            "id",
+            "sell_account_id",
+            "sell_currency",
+            "sell_minor",
+            "buy_account_id",
+            "buy_currency",
+            "buy_minor",
+            "rate",
+            "expires_at",
+        ]
+        read_only_fields = [
+            "id",
+            "sell_currency",
+            "buy_currency",
+            "buy_minor",
+            "rate",
+            "expires_at",
+        ]
+
+
+class ExchangeSerializer(serializers.Serializer):
+    quote_id = serializers.UUIDField()

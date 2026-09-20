@@ -13,7 +13,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.utils.encoders import JSONEncoder
 
-from payments.errors import KeyReused
+from payments.errors import KeyReused, QuoteUsed
 from payments.models import IdempotencyKey
 from payments.services import states
 
@@ -67,6 +67,8 @@ def create_payment(customer_id, key, request_hash, fields):
     except IntegrityError:
         record = find(customer_id, key, request_hash)
         if record is None:
+            if "quote" in fields:
+                raise QuoteUsed() from None
             raise
         return record
 

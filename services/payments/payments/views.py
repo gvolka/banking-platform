@@ -15,6 +15,8 @@ from payments.models import Payee, Payment, StandingOrder, TopUp
 from payments.serializers import (
     AddPayeeSerializer,
     CheckPayeeSerializer,
+    ExchangeSerializer,
+    FxQuoteSerializer,
     NameCheckSerializer,
     PayeeSerializer,
     PaymentDetailSerializer,
@@ -27,6 +29,7 @@ from payments.serializers import (
 from payments.services import (
     cards,
     engine,
+    fx,
     idempotency,
     payees,
     standing_orders,
@@ -150,6 +153,26 @@ class TransfersView(PayOnceAPI, APIView):
     )
     def post(self, request):
         return self.pay_once(validated(TransferSerializer, request), transfers.prepare)
+
+
+class FxQuotesView(APIView):
+    permission_classes = [IsVerifiedCustomer]
+
+    @extend_schema(request=FxQuoteSerializer, responses={201: FxQuoteSerializer})
+    def post(self, request):
+        data = validated(FxQuoteSerializer, request)
+        quote = fx.quote(customer_id=request.user.customer_id, **data)
+        return Response(FxQuoteSerializer(quote).data, status=status.HTTP_201_CREATED)
+
+
+class FxExchangesView(PayOnceAPI, APIView):
+    @extend_schema(
+        parameters=[IDEMPOTENCY_KEY],
+        request=ExchangeSerializer,
+        responses={201: PaymentSerializer, 202: PaymentSerializer},
+    )
+    def post(self, request):
+        return self.pay_once(validated(ExchangeSerializer, request), fx.prepare)
 
 
 class NewestFirst(CursorPagination):
