@@ -175,6 +175,12 @@ services:
     command: python manage.py resume_payments --every 10
     environment: *payments-env
 
+  standing-orders:
+    <<: *worker
+    image: ledgerly-payments
+    command: python manage.py run_standing_orders --every 60
+    environment: *payments-env
+
   identity-relay:
     <<: *worker
     volumes:

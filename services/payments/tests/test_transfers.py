@@ -78,4 +78,8 @@ def test_export_has_my_payments_and_nobody_elses(send, api_as):
     send()
     mine = api_as(ALICE).get("/v1/me/export").json()
     assert (len(mine["payees"]), len(mine["payments"])) == (1, 1)
-    assert api_as(uuid.uuid4()).get("/v1/me/export").json() == {"payees": [], "payments": []}
+    assert api_as(uuid.uuid4()).get("/v1/me/export").json() == {
+        "payees": [],
+        "standing_orders": [],
+        "payments": [],
+    }

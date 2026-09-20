@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from payments.errors import KeyMissing, PaymentFailed, StepUpNeeded, StillWorking
-from payments.models import Payee, Payment
+from payments.models import Payee, Payment, StandingOrder
 from payments.serializers import (
     AddPayeeSerializer,
     CheckPayeeSerializer,
@@ -18,9 +18,10 @@ from payments.serializers import (
     PayeeSerializer,
     PaymentDetailSerializer,
     PaymentSerializer,
+    StandingOrderSerializer,
     TransferSerializer,
 )
-from payments.services import engine, idempotency, payees, transfers
+from payments.services import engine, idempotency, payees, standing_orders, transfers
 
 
 def validated(serializer_class, request):
@@ -57,6 +58,13 @@ class PayeesView(MyPayeesMixin, generics.ListAPIView):
 
 class PayeeView(MyPayeesMixin, generics.DestroyAPIView):
     pass
+
+
+def check_step_up(user, amount_minor):
+    """A stolen session alone shouldn't be enough to send a large amount away."""
+    threshold = settings.STEP_UP_AMOUNT_MINOR
+    if amount_minor >= threshold and not user.confirmed_mfa_within(settings.STEP_UP_LASTS_SECONDS):
+        raise StepUpNeeded(threshold_minor=threshold)
 
 
 def payment_result(payment):
@@ -106,12 +114,8 @@ class PayOnceAPI:
         return Response(body, status=code)
 
     def check_step_up(self, fields):
-        """A stolen session alone shouldn't be enough to send a large amount away."""
-        threshold = settings.STEP_UP_AMOUNT_MINOR
-        if fields["amount_minor"] < threshold or fields["between_own_accounts"]:
-            return
-        if not self.request.user.confirmed_mfa_within(settings.STEP_UP_LASTS_SECONDS):
-            raise StepUpNeeded(threshold_minor=threshold)
+        if not fields["between_own_accounts"]:
+            check_step_up(self.request.user, fields["amount_minor"])
 
 
 IDEMPOTENCY_KEY = OpenApiParameter(
@@ -154,6 +158,31 @@ class PaymentView(MyPaymentsMixin, generics.RetrieveAPIView):
     serializer_class = PaymentDetailSerializer
 
 
+class MyStandingOrdersMixin:
+    permission_classes = [IsVerifiedCustomer]
+    serializer_class = StandingOrderSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return StandingOrder.objects.filter(
+            customer_id=self.request.user.customer_id, status=StandingOrder.Status.ACTIVE
+        ).select_related("payee")
+
+
+class StandingOrdersView(MyStandingOrdersMixin, generics.ListCreateAPIView):
+    def perform_create(self, serializer):
+        check_step_up(self.request.user, serializer.validated_data["amount_minor"])
+        serializer.instance = standing_orders.create(
+            customer_id=self.request.user.customer_id, **serializer.validated_data
+        )
+
+
+class StandingOrderView(MyStandingOrdersMixin, generics.DestroyAPIView):
+    def perform_destroy(self, order):
+        order.status = StandingOrder.Status.CANCELLED
+        order.save()
+
+
 class ExportView(APIView):
     """Our part of "export my data". Identity collects it from every service."""
 
@@ -166,6 +195,9 @@ class ExportView(APIView):
         return Response(
             {
                 "payees": PayeeSerializer(Payee.objects.filter(**mine), many=True).data,
+                "standing_orders": StandingOrderSerializer(
+                    StandingOrder.objects.filter(**mine).select_related("payee"), many=True
+                ).data,
                 "payments": PaymentDetailSerializer(payments, many=True).data,
             }
         )

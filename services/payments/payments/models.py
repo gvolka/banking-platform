@@ -4,6 +4,74 @@ from django.db import models
 from django.db.models import Q
 
 
+class Payee(models.Model):
+    """Someone a customer pays, saved after checking the name against the account."""
+
+    class NameCheck(models.TextChoices):
+        MATCH = "match"
+        CLOSE_MATCH = "close_match"
+        NO_MATCH = "no_match"
+        UNAVAILABLE = "unavailable"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer_id = models.UUIDField()
+    name = models.CharField(max_length=120)
+    sort_code = models.CharField(max_length=6)
+    account_number = models.CharField(max_length=8)
+    account_id = models.UUIDField()
+    currency = models.CharField(max_length=3)
+    name_check = models.CharField(max_length=12, choices=NameCheck)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                name="payee_saved_once", fields=["customer_id", "sort_code", "account_number"]
+            )
+        ]
+
+    def __str__(self):
+        return str(self.id)
+
+
+class StandingOrder(models.Model):
+    """The same payment, made again every week or month until the customer stops it."""
+
+    class Frequency(models.TextChoices):
+        WEEKLY = "weekly"
+        MONTHLY = "monthly"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        CANCELLED = "cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer_id = models.UUIDField(db_index=True)
+    source_account_id = models.UUIDField()
+    payee = models.ForeignKey(Payee, on_delete=models.CASCADE)
+    amount_minor = models.BigIntegerField()
+    reference = models.CharField(max_length=18, blank=True)
+    frequency = models.CharField(max_length=7, choices=Frequency)
+    first_date = models.DateField()
+    # Counts from first_date, so "the 31st" doesn't drift to the 28th after February
+    payments_made = models.PositiveIntegerField(default=0)
+    next_date = models.DateField()
+    status = models.CharField(max_length=9, choices=Status, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["next_date", "id"]
+        constraints = [
+            models.CheckConstraint(
+                name="standing_order_is_positive", condition=Q(amount_minor__gt=0)
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.frequency} {self.id}"
+
+
 class Payment(models.Model):
     class Kind(models.TextChoices):
         TRANSFER = "transfer"
@@ -38,6 +106,10 @@ class Payment(models.Model):
     reversal_journal_id = models.UUIDField(null=True, blank=True)
     # Whoever is working on this payment right now has it until then
     leased_until = models.DateTimeField(null=True, blank=True)
+    standing_order = models.ForeignKey(
+        StandingOrder, null=True, blank=True, on_delete=models.SET_NULL
+    )
+    due_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -51,6 +123,9 @@ class Payment(models.Model):
             ),
         ]
         constraints = [
+            models.UniqueConstraint(
+                name="standing_order_pays_once_a_day_due", fields=["standing_order", "due_date"]
+            ),
             models.CheckConstraint(name="payment_is_positive", condition=Q(amount_minor__gt=0)),
             models.CheckConstraint(
                 name="posted_payments_have_a_journal",
@@ -81,37 +156,6 @@ class PaymentEvent(models.Model):
 
     def __str__(self):
         return f"{self.from_status} -> {self.to_status}"
-
-
-class Payee(models.Model):
-    """Someone a customer pays, saved after checking the name against the account."""
-
-    class NameCheck(models.TextChoices):
-        MATCH = "match"
-        CLOSE_MATCH = "close_match"
-        NO_MATCH = "no_match"
-        UNAVAILABLE = "unavailable"
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    customer_id = models.UUIDField()
-    name = models.CharField(max_length=120)
-    sort_code = models.CharField(max_length=6)
-    account_number = models.CharField(max_length=8)
-    account_id = models.UUIDField()
-    currency = models.CharField(max_length=3)
-    name_check = models.CharField(max_length=12, choices=NameCheck)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["name", "id"]
-        constraints = [
-            models.UniqueConstraint(
-                name="payee_saved_once", fields=["customer_id", "sort_code", "account_number"]
-            )
-        ]
-
-    def __str__(self):
-        return str(self.id)
 
 
 class IdempotencyKey(models.Model):

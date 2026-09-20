@@ -1,6 +1,7 @@
+from django.utils import timezone
 from rest_framework import serializers
 
-from payments.models import Payee, Payment, PaymentEvent
+from payments.models import Payee, Payment, PaymentEvent, StandingOrder
 
 
 class CheckPayeeSerializer(serializers.Serializer):
@@ -33,6 +34,15 @@ class PayeeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ReferenceField(serializers.RegexField):
+    """What fits on a UK statement: 18 plain characters."""
+
+    def __init__(self, **options):
+        super().__init__(
+            r"^[\w .,'&/-]*$", max_length=18, required=False, allow_blank=True, **options
+        )
+
+
 class TransferSerializer(serializers.Serializer):
     source_account_id = serializers.UUIDField()
     payee_id = serializers.UUIDField(required=False)
@@ -40,9 +50,7 @@ class TransferSerializer(serializers.Serializer):
         required=False, help_text="One of your own accounts. To pay someone else use payee_id."
     )
     amount_minor = serializers.IntegerField(min_value=1, max_value=10**12)
-    reference = serializers.RegexField(
-        r"^[\w .,'&/-]*$", max_length=18, default="", allow_blank=True
-    )
+    reference = ReferenceField()
 
     def validate(self, data):
         if ("payee_id" in data) == ("destination_account_id" in data):
@@ -84,3 +92,33 @@ class PaymentDetailSerializer(PaymentSerializer):
     class Meta(PaymentSerializer.Meta):
         fields = [*PaymentSerializer.Meta.fields, "events"]
         read_only_fields = fields
+
+
+class StandingOrderSerializer(serializers.ModelSerializer):
+    payee_id = serializers.UUIDField()
+    payee_name = serializers.CharField(source="payee.name", read_only=True)
+    currency = serializers.CharField(source="payee.currency", read_only=True)
+    amount_minor = serializers.IntegerField(min_value=1, max_value=10**12)
+    reference = ReferenceField()
+
+    class Meta:
+        model = StandingOrder
+        fields = [
+            "id",
+            "source_account_id",
+            "payee_id",
+            "payee_name",
+            "amount_minor",
+            "currency",
+            "reference",
+            "frequency",
+            "first_date",
+            "next_date",
+            "status",
+        ]
+        read_only_fields = ["id", "next_date", "status"]
+
+    def validate_first_date(self, day):
+        if day < timezone.localdate():
+            raise serializers.ValidationError("Choose today or a later day.")
+        return day
