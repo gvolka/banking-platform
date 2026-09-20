@@ -81,5 +81,6 @@ def test_export_has_my_payments_and_nobody_elses(send, api_as):
     assert api_as(uuid.uuid4()).get("/v1/me/export").json() == {
         "payees": [],
         "standing_orders": [],
+        "topups": [],
         "payments": [],
     }

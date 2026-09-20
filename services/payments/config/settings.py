@@ -14,3 +14,7 @@ REVIEW_PAYMENTS_IN_10_MIN = env.int("REVIEW_PAYMENTS_IN_10_MIN", default=5)
 # At or above this, the customer has to have typed a one-time code in the last few minutes
 STEP_UP_AMOUNT_MINOR = env.int("STEP_UP_AMOUNT_MINOR", default=500_00)
 STEP_UP_LASTS_SECONDS = 5 * 60
+
+# Without a key, a stand-in takes Stripe's place. A live key is refused.
+STRIPE_SECRET_KEY = secret("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = secret("STRIPE_WEBHOOK_SECRET")

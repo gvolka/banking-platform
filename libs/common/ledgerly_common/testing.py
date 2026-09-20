@@ -19,6 +19,7 @@ os.environ["JWT_PRIVATE_KEY"], os.environ["JWT_PUBLIC_KEY"] = PRIVATE_KEY, PUBLI
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-that-is-long-enough")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-only-internal-secret-long-enough")
 os.environ.setdefault("FIELD_ENCRYPTION_KEYS", Fernet.generate_key().decode())
+os.environ.setdefault("STRIPE_WEBHOOK_SECRET", "whsec_test")
 os.environ.setdefault("DATABASE_URL", "postgres://test:test@localhost:5432/test")
 
 

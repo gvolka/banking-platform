@@ -49,6 +49,14 @@ class FakeCore:
                 return account
         raise refused("account_not_found", 404)
 
+    def system_account(self, code, currency):
+        for account in self.accounts.values():
+            if (account["account_number"], account["currency"]) == (code, currency):
+                return account | {"ledger_balance": self.balances[account["id"]]}
+        account = self.open(currency=currency)
+        account["customer_id"], account["account_number"] = None, code
+        return self.system_account(code, currency)
+
     def held(self, account_id):
         return sum(
             hold["amount_minor"]

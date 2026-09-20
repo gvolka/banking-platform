@@ -13,14 +13,14 @@ from payments.models import Payee
 
 def prepare(*, customer_id, source_account_id, amount_minor, reference="", **destination):
     """Check a transfer request and return the fields for its Payment. Moves nothing."""
-    source = _own_account(customer_id, source_account_id)
+    source = own_account(customer_id, source_account_id)
     if "payee_id" in destination:
         payee = Payee.objects.filter(id=destination["payee_id"], customer_id=customer_id).first()
         if payee is None:
             raise PayeeNotFound()
         to_id, to_number, to_currency = payee.account_id, payee.account_number, payee.currency
     else:
-        account = _own_account(customer_id, destination["destination_account_id"])
+        account = own_account(customer_id, destination["destination_account_id"])
         to_id, to_number, to_currency = (
             account["id"],
             account["account_number"],
@@ -46,7 +46,7 @@ def prepare(*, customer_id, source_account_id, amount_minor, reference="", **des
     }
 
 
-def _own_account(customer_id, account_id):
+def own_account(customer_id, account_id):
     try:
         account = clients.core.account(account_id)
     except Refused:

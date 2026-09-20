@@ -6,11 +6,12 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from ledgerly_common.user_auth import IsCustomer, IsVerifiedCustomer
 from rest_framework import generics, status
 from rest_framework.pagination import CursorPagination
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from payments.errors import KeyMissing, PaymentFailed, StepUpNeeded, StillWorking
-from payments.models import Payee, Payment, StandingOrder
+from payments.models import Payee, Payment, StandingOrder, TopUp
 from payments.serializers import (
     AddPayeeSerializer,
     CheckPayeeSerializer,
@@ -19,9 +20,19 @@ from payments.serializers import (
     PaymentDetailSerializer,
     PaymentSerializer,
     StandingOrderSerializer,
+    StartTopUpSerializer,
+    TopUpSerializer,
     TransferSerializer,
 )
-from payments.services import engine, idempotency, payees, standing_orders, transfers
+from payments.services import (
+    cards,
+    engine,
+    idempotency,
+    payees,
+    standing_orders,
+    topups,
+    transfers,
+)
 
 
 def validated(serializer_class, request):
@@ -81,6 +92,13 @@ def payment_result(payment):
     return status.HTTP_202_ACCEPTED, body
 
 
+def idempotency_key(request):
+    try:
+        return uuid.UUID(request.headers.get("Idempotency-Key", ""))
+    except ValueError:
+        raise KeyMissing() from None
+
+
 class PayOnceAPI:
     """Mix in to a view that starts a payment, to make its POST safe to send again."""
 
@@ -88,10 +106,7 @@ class PayOnceAPI:
 
     def pay_once(self, data, prepare):
         customer_id = self.request.user.customer_id
-        try:
-            key = uuid.UUID(self.request.headers.get("Idempotency-Key", ""))
-        except ValueError:
-            raise KeyMissing() from None
+        key = idempotency_key(self.request)
         request_hash = idempotency.hash_request(self.request.path, data)
 
         if saved := idempotency.saved_response(customer_id, key, request_hash):
@@ -183,6 +198,48 @@ class StandingOrderView(MyStandingOrdersMixin, generics.DestroyAPIView):
         order.save()
 
 
+class MyTopUpsMixin:
+    permission_classes = [IsVerifiedCustomer]
+    serializer_class = TopUpSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return TopUp.objects.filter(customer_id=self.request.user.customer_id)
+
+
+class TopUpsView(MyTopUpsMixin, generics.GenericAPIView):
+    @extend_schema(
+        parameters=[IDEMPOTENCY_KEY],
+        request=StartTopUpSerializer,
+        responses={202: TopUpSerializer},
+    )
+    def post(self, request):
+        topup = topups.start(
+            customer_id=request.user.customer_id,
+            key=idempotency_key(request),
+            **validated(StartTopUpSerializer, request),
+        )
+        return Response(TopUpSerializer(topup).data, status=status.HTTP_202_ACCEPTED)
+
+
+class TopUpView(MyTopUpsMixin, generics.RetrieveAPIView):
+    pass
+
+
+class StripeWebhookView(APIView):
+    """Open to the internet, so the signature is what decides whether to believe it."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    @extend_schema(exclude=True)
+    def post(self, request):
+        event = cards.read_webhook(request.body, request.headers.get("Stripe-Signature", ""))
+        topups.handle_webhook(event)
+        return Response({"received": True})
+
+
 class ExportView(APIView):
     """Our part of "export my data". Identity collects it from every service."""
 
@@ -198,6 +255,7 @@ class ExportView(APIView):
                 "standing_orders": StandingOrderSerializer(
                     StandingOrder.objects.filter(**mine).select_related("payee"), many=True
                 ).data,
+                "topups": TopUpSerializer(TopUp.objects.filter(**mine), many=True).data,
                 "payments": PaymentDetailSerializer(payments, many=True).data,
             }
         )

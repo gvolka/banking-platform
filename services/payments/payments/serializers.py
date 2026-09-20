@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from payments.models import Payee, Payment, PaymentEvent, StandingOrder
+from payments.models import Payee, Payment, PaymentEvent, StandingOrder, TopUp
 
 
 class CheckPayeeSerializer(serializers.Serializer):
@@ -122,3 +122,18 @@ class StandingOrderSerializer(serializers.ModelSerializer):
         if day < timezone.localdate():
             raise serializers.ValidationError("Choose today or a later day.")
         return day
+
+
+class StartTopUpSerializer(serializers.Serializer):
+    account_id = serializers.UUIDField()
+    amount_minor = serializers.IntegerField(min_value=1_00, max_value=2_000_00)
+    card = serializers.ChoiceField(
+        ["works", "declined"], default="works", help_text="Which of Stripe's test cards to use"
+    )
+
+
+class TopUpSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TopUp
+        fields = ["id", "account_id", "amount_minor", "currency", "status", "created_at"]
+        read_only_fields = fields

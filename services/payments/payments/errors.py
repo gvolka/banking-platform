@@ -83,3 +83,9 @@ class NotPosted(DomainError):
     status_code = 409
     default_code = "not_posted"
     default_detail = "Only a payment that went through can be reversed."
+
+
+class BadSignature(DomainError):
+    status_code = 400
+    default_code = "bad_signature"
+    default_detail = "This webhook wasn't signed by the card provider."

@@ -12,6 +12,9 @@ class CoreClient(ServiceClient):
     def find_account(self, sort_code, account_number):
         return self.get(f"/internal/accounts/by-number/{sort_code}/{account_number}")
 
+    def system_account(self, code, currency):
+        return self.post("/internal/accounts/system", {"code": code, "currency": currency})
+
     def place_hold(self, **body):
         return self.post("/internal/holds", body)
 

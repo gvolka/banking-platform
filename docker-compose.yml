@@ -138,6 +138,9 @@ services:
       DATABASE_URL: postgres://payments:payments@postgres:5432/payments
       CORE_URL: http://core:8000
       IDENTITY_URL: http://identity:8000
+      # Put your own Stripe *test* keys in .env to use the real thing
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local_development_only}
 
   # The only way in from outside
   gateway:
@@ -173,6 +176,19 @@ services:
     <<: *worker
     image: ledgerly-payments
     command: python manage.py resume_payments --every 10
+    environment: *payments-env
+
+  payments-reconcile:
+    <<: *worker
+    image: ledgerly-payments
+    command: python manage.py reconcile_topups --every 3600
+    environment: *payments-env
+
+  # Sends webhooks the way Stripe would, when there is no Stripe key
+  fake-stripe:
+    <<: *worker
+    image: ledgerly-payments
+    command: python manage.py fake_stripe http://payments:8000/v1/webhooks/stripe
     environment: *payments-env
 
   standing-orders:

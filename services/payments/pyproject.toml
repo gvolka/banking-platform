@@ -3,7 +3,7 @@ name = "ledgerly-payments"
 version = "0.1.0"
 description = "Payments: transfers, payees and the payment state machine"
 requires-python = ">=3.13"
-dependencies = ["ledgerly-common"]
+dependencies = ["ledgerly-common", "stripe"]
 
 [tool.uv]
 package = false

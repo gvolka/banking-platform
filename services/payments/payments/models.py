@@ -177,3 +177,55 @@ class IdempotencyKey(models.Model):
 
     def __str__(self):
         return str(self.key)
+
+
+class TopUp(models.Model):
+    """Money coming in from a card. The card number itself never comes near us."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        SUCCEEDED = "succeeded"
+        FAILED = "failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer_id = models.UUIDField()
+    idempotency_key = models.UUIDField()
+    account_id = models.UUIDField()
+    amount_minor = models.BigIntegerField()
+    currency = models.CharField(max_length=3)
+    status = models.CharField(max_length=9, choices=Status, default=Status.PENDING)
+    # Empty until the provider has answered
+    provider_reference = models.CharField(max_length=80, blank=True)
+    journal_id = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(name="topup_is_positive", condition=Q(amount_minor__gt=0)),
+            models.UniqueConstraint(
+                name="topup_once_per_key", fields=["customer_id", "idempotency_key"]
+            ),
+            models.CheckConstraint(
+                name="succeeded_topups_have_a_journal",
+                condition=~Q(status="succeeded") | Q(journal_id__isnull=False),
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.status} {self.id}"
+
+
+class FakeCharge(models.Model):
+    """What Stripe would remember, for running without a Stripe account."""
+
+    reference = models.CharField(max_length=80, primary_key=True)
+    topup_id = models.UUIDField(unique=True)
+    amount_minor = models.BigIntegerField()
+    currency = models.CharField(max_length=3)
+    succeeded = models.BooleanField()
+    webhook_delivered = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.reference
