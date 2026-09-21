@@ -13,8 +13,11 @@ RUN useradd --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /src/.venv /src/.venv
 COPY services/${SERVICE} .
+# Where gunicorn's workers share their metrics
+RUN mkdir /tmp/metrics && chown app /tmp/metrics
 ENV PATH=/src/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER app
 EXPOSE 8000
 # gunicorn finishes in-flight requests on SIGTERM before it exits
+ENV PROMETHEUS_MULTIPROC_DIR=/tmp/metrics
 CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "4", "--threads", "4", "--graceful-timeout", "30"]
