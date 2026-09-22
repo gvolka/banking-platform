@@ -55,6 +55,7 @@ def publish_batch(producer):
                     "payload": event.payload,
                 }
             ),
+            headers={"traceparent": event.traceparent},
             on_delivery=on_delivery,
         )
     producer.flush()

@@ -26,6 +26,7 @@ COMMON_APPS = [
     "drf_spectacular",
     "ledgerly_common.outbox",
     "ledgerly_common.audit",
+    "ledgerly_common.tracing",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,41 @@
+groups:
+  - name: money
+    rules:
+      - alert: BooksDoNotBalance
+        expr: ledgerly_books_balance == 0
+        labels: { severity: page }
+        annotations:
+          summary: Reconciliation found a problem in the ledger. Stop payments and look now.
+      - alert: BooksNotChecked
+        expr: ledgerly_books_checked_seconds_ago > 26 * 3600
+        labels: { severity: ticket }
+        annotations:
+          summary: The nightly reconciliation has not run for over a day.
+      - alert: PaymentsStuck
+        expr: ledgerly_payments_stuck > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: Payments are not finishing. Check that core banking and payments-worker are up.
+      - alert: EventsNotPublished
+        expr: ledgerly_outbox_oldest_seconds > 300
+        for: 2m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $labels.service }} has events that are not reaching Kafka."
+  - name: service
+    rules:
+      - alert: ServiceDown
+        expr: up{job="ledgerly"} == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.instance }} does not answer."
+      - alert: ManyErrors
+        expr: |
+          sum by (service) (rate(http_request_seconds_count{status=~"5.."}[5m]))
+            / sum by (service) (rate(http_request_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of requests to {{ $labels.service }} are failing."

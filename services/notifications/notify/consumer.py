@@ -11,6 +11,7 @@ import time
 
 from django.conf import settings
 from django.db import OperationalError
+from ledgerly_common.tracing import continue_from, tracer
 
 from notify.services import handle
 
@@ -35,6 +36,13 @@ def make_consumer():
 
 def process(message, dead_letters, *, first_wait=0.2):
     """Handle one Kafka message, whatever it takes. Never raises because of its contents."""
+    headers = {name: value.decode() for name, value in message.headers() or []}
+    context = continue_from(headers.get("traceparent"))
+    with tracer.start_as_current_span("handle event", context=context):
+        _process(message, dead_letters, first_wait)
+
+
+def _process(message, dead_letters, first_wait):
     for attempt in range(ATTEMPTS):
         if attempt:
             time.sleep(first_wait * 2**attempt)

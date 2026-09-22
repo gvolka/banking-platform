@@ -14,7 +14,7 @@ class FakeProducer:
         self.broken = broken
         self.sent = []
 
-    def produce(self, topic, key, value, on_delivery):
+    def produce(self, topic, key, value, headers, on_delivery):
         self.sent.append(json.loads(value))
         on_delivery("broker down" if self.broken else None, None)
 

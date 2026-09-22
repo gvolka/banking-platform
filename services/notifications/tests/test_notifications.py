@@ -88,6 +88,9 @@ class Message:
     def key(self):
         return b"k"
 
+    def headers(self):
+        return [("traceparent", b"")]
+
     def value(self):
         return self._value
 

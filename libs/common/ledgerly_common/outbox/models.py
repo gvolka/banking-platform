@@ -12,6 +12,8 @@ class OutboxEvent(models.Model):
     # Events about the same thing keep their order
     aggregate_id = models.CharField(max_length=64)
     payload = models.JSONField()
+    # The trace that caused the event, so whoever reads it can carry the trace on
+    traceparent = models.CharField(max_length=55, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     published_at = models.DateTimeField(null=True, blank=True)
 

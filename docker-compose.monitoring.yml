@@ -1,0 +1,36 @@
+# Traces, metrics and dashboards. Grafana is at http://localhost:3300 (no login needed).
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --wait
+x-traced: &traced
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+
+services:
+  identity: *traced
+  core: *traced
+  payments: *traced
+  notifications: *traced
+  payments-worker: *traced
+  standing-orders: *traced
+
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: -config.file=/etc/tempo.yml
+    volumes:
+      - ./docker/monitoring/tempo.yml:/etc/tempo.yml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    volumes:
+      - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/ledgerly.json
+    volumes:
+      - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/monitoring/grafana/dashboards:/dashboards:ro
+    ports: ["127.0.0.1:3300:3000"]
