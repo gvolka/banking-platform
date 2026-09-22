@@ -159,6 +159,21 @@ services:
       timeout: 3s
       retries: 20
 
+  # Creates people to log in as, the first time only
+  seed:
+    image: ledgerly-identity
+    command: python manage.py seed_demo
+    environment:
+      <<: *identity-env
+      DEMO: "true"
+      GATEWAY_URL: http://gateway:8080
+    volumes:
+      - jwt-private:/keys/private:ro
+      - jwt-public:/keys/public:ro
+    depends_on:
+      gateway: { condition: service_healthy }
+      fake-stripe: { condition: service_started }
+
   core-worker:
     <<: *worker
     image: ledgerly-core

@@ -35,3 +35,7 @@ EXPORT_FROM = {
     "core": env.str("CORE_URL", default="http://localhost:8101"),
     "payments": env.str("PAYMENTS_URL", default="http://localhost:8103"),
 }
+
+# Allows the demo logins, whose passwords are public. Only ever for a sandbox.
+DEMO = env.bool("DEMO", default=False)
+GATEWAY_URL = env.str("GATEWAY_URL", default="http://localhost:8080")
