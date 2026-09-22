@@ -37,6 +37,8 @@ x-env: &env
   INTERNAL_SERVICE_SECRET: local-development-only-internal-secret
   KAFKA_SERVERS: redpanda:9092
   EMAIL_HOST: mailpit
+  # Raised by the browser tests, which sign up many people from one address
+  THROTTLE_SCALE: ${THROTTLE_SCALE:-1}
 
 services:
   postgres:
@@ -156,6 +158,20 @@ services:
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./web
+    image: ledgerly-web
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: http://gateway:8081
+      # Browsers only send secure cookies over https, which a laptop doesn't have
+      COOKIE_SECURE: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 5s
       timeout: 3s
       retries: 20
 

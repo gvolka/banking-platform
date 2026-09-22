@@ -49,6 +49,53 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # Everything else is the web app
+    location / {
+        set $web web;
+        proxy_pass http://$web:3000;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        # With the port, which the web app compares with the page a request came from
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /bff/ {
+        limit_req zone=per_ip burst=60 nodelay;
+
+        set $web web;
+        proxy_pass http://$web:3000;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# Only for the web app's server, on a port that is never published. The difference is that it
+# may say who the visitor is. Without that, all visitors would share one rate limit.
+server {
+    listen 8081;
+
+    location ~ ^/api/(identity|core|payments)/v1/ {
+        set $upstream $1;
+        rewrite ^/api/[a-z]+/(.*)$ /$1 break;
+        proxy_pass http://$upstream:8000;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         return 404;
     }
