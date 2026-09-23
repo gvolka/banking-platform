@@ -1,0 +1,6 @@
+# Findings we looked at and accept, with the reason
+misconfigurations:
+  - id: AWS-0040
+    statement: The Kubernetes API is public but only answers to admin_cidrs, which can't be 0.0.0.0/0
+  - id: AWS-0104
+    statement: The nodes need to reach ECR, Stripe and email. Nothing gets in this way

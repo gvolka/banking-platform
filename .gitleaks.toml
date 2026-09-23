@@ -1,0 +1,21 @@
+[extend]
+useDefault = true
+
+# Throwaway values for running on a laptop and in CI. They open nothing anywhere else.
+[[allowlists]]
+description = "Values that say they are for development only"
+regexTarget = "line"
+regexes = [
+  "local-development-only",
+  "ci-only",
+  "ZGV2ZWxvcG1lbnQtb25seS1lbmNyeXB0aW9uLWtleSE=",
+  "Y2ktb25seS1maWVsZC1lbmNyeXB0aW9uLWtleS0wMDE=",
+  "whsec_(local_development|ci)_only",
+]
+
+[[allowlists]]
+description = "External Secrets lookup path for the notifications service"
+condition = "AND"
+paths = ['''^infra/k8s/base/secrets\.yaml$''']
+regexTarget = "line"
+regexes = ['''^\s*- extract: \{ key: ledgerly/notifications \}\s*$''']

@@ -9,12 +9,11 @@ RUN uv sync --frozen --no-dev --no-editable --package ledgerly-${SERVICE}
 
 FROM python:3.13-slim
 ARG SERVICE
-RUN useradd --uid 10001 --no-create-home app
+# Nothing gets installed in here, and pip brings old libraries of its own
+RUN pip uninstall -y pip && useradd --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /src/.venv /src/.venv
 COPY services/${SERVICE} .
-# Where gunicorn's workers share their metrics
-RUN mkdir /tmp/metrics && chown app /tmp/metrics
 ENV PATH=/src/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER app
 EXPOSE 8000
