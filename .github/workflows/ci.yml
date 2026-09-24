@@ -51,8 +51,51 @@ jobs:
       # Testcontainers starts a real Postgres for these
       - run: uv run pytest --cov --cov-report=term-missing:skip-covered
 
-  images:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+
+  whole-bank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Start everything
+        run: docker compose up -d --build && docker compose wait seed
+        env:
+          THROTTLE_SCALE: 20
+      - name: Test it in a browser
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium && npm run e2e
+      - name: The books still balance
+        run: docker compose exec -T core python manage.py reconcile
+      - if: failure()
+        run: docker compose logs --tail 200
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: playwright, path: web/test-results }
+
+  infra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose build
+      - name: Kubernetes uses the same gateway settings as Docker Compose
+        run: diff docker/gateway/default.conf.template infra/k8s/base/default.conf.template
+      - name: Kubernetes files are valid
+        run: |
+          kubectl kustomize infra/k8s/base > /tmp/k8s.yaml
+          docker run --rm -v /tmp/k8s.yaml:/k8s.yaml ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas /k8s.yaml
+      - name: Terraform files are valid
+        run: |
+          docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf --entrypoint sh hashicorp/terraform:1.16.3 \
+            -c "terraform fmt -check && terraform init -backend=false -input=false && terraform validate"
