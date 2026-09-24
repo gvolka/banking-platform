@@ -23,6 +23,7 @@ def make_producer():
     return Producer(
         {
             "bootstrap.servers": settings.KAFKA_SERVERS,
+            "security.protocol": settings.KAFKA_SECURITY_PROTOCOL,
             "acks": "all",
             "enable.idempotence": True,
             "delivery.timeout.ms": 10_000,

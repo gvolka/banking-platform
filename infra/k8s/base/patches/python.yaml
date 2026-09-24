@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: any
+spec:
+  template:
+    spec:
+      # Long enough to finish the payment it's in the middle of
+      terminationGracePeriodSeconds: 45
+      securityContext: { runAsUser: 10001 }
+      containers:
+        - name: app
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 768Mi }
+          volumeMounts:
+            - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+      volumes:
+        - name: jwt-public
+          secret: { secretName: jwt-public }

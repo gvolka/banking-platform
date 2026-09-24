@@ -68,6 +68,8 @@ SIMPLE_JWT = {
 }
 
 KAFKA_SERVERS = env.str("KAFKA_SERVERS", default="localhost:19092")
+# SSL anywhere the brokers aren't on the same machine
+KAFKA_SECURITY_PROTOCOL = env.str("KAFKA_SECURITY_PROTOCOL", default="PLAINTEXT")
 EVENTS_TOPIC = env.str("EVENTS_TOPIC", default="ledgerly.events.v1")
 
 EMAIL_HOST = env.str("EMAIL_HOST", default="localhost")

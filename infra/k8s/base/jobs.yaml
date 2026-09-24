@@ -1,0 +1,217 @@
+# Migrations, run before each release, and the checks that run on a schedule.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-identity
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: migrate-identity, service: identity }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: ledgerly-identity
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: identity }
+          env:
+            - { name: JWT_PRIVATE_KEY_FILE, value: /keys/private/jwt.pem }
+          volumeMounts:
+            - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+            - { name: jwt-private, mountPath: /keys/private, readOnly: true }
+      volumes:
+        - name: jwt-public
+          secret: { secretName: jwt-public }
+        - name: tmp
+          emptyDir: {}
+        - name: jwt-private
+          secret: { secretName: jwt-private }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-core
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: migrate-core, service: core }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: ledgerly-core
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: core }
+          volumeMounts:
+            - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: jwt-public
+          secret: { secretName: jwt-public }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-payments
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: migrate-payments, service: payments }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: ledgerly-payments
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: payments }
+          volumeMounts:
+            - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: jwt-public
+          secret: { secretName: jwt-public }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-notifications
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: migrate-notifications, service: notifications }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: ledgerly-notifications
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: notifications }
+          volumeMounts:
+            - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: jwt-public
+          secret: { secretName: jwt-public }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: core-reconcile
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Europe/London
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: core-reconcile, service: core }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: app
+              image: ledgerly-core
+              command: ["python", "manage.py", "reconcile"]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources:
+                requests: { cpu: 100m, memory: 192Mi }
+                limits: { memory: 512Mi }
+              envFrom:
+                - configMapRef: { name: settings }
+                - secretRef: { name: core }
+              volumeMounts:
+                - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: jwt-public
+              secret: { secretName: jwt-public }
+            - name: tmp
+              emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: payments-reconcile
+spec:
+  schedule: "15 * * * *"
+  timeZone: Europe/London
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: payments-reconcile, service: payments }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: app
+              image: ledgerly-payments
+              command: ["python", "manage.py", "reconcile_topups"]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources:
+                requests: { cpu: 100m, memory: 192Mi }
+                limits: { memory: 512Mi }
+              envFrom:
+                - configMapRef: { name: settings }
+                - secretRef: { name: payments }
+              volumeMounts:
+                - { name: jwt-public, mountPath: /keys/public, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: jwt-public
+              secret: { secretName: jwt-public }
+            - name: tmp
+              emptyDir: {}

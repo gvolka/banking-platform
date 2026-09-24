@@ -18,6 +18,10 @@ from prometheus_client import (
 )
 from prometheus_client.core import GaugeMetricFamily
 
+# Where gunicorn's workers share their numbers, which has to exist before the first one is made
+if folder := os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+    os.makedirs(folder, exist_ok=True)
+
 REQUESTS = Histogram(
     "http_request_seconds",
     "How long requests take",

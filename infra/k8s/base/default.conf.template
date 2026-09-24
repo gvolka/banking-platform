@@ -1,0 +1,118 @@
+# The front door: routing, rate limits and security headers. Each service still checks every
+# token itself, so getting past the gateway gets nobody any closer to the money.
+
+limit_req_zone $binary_remote_addr zone=per_ip:10m rate=30r/s;
+limit_req_status 429;
+
+server_tokens off;
+client_max_body_size 64k;
+
+# Looks names up as it goes, so a service can restart and come back with a new address
+resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+
+# The web app shares one token refresh between requests that arrive together, so everything
+# from the same session has to reach the same copy of it
+map $cookie_ledgerly_refresh $web_session {
+    default $cookie_ledgerly_refresh;
+    ""      $remote_addr;
+}
+upstream web_app {
+    zone web_app 64k;
+    hash $web_session consistent;
+    server web${DNS_SUFFIX}:3000 resolve;
+}
+
+map $http_x_request_id $request_id_to_send {
+    default          $request_id;
+    "~^[\w-]{8,64}$" $http_x_request_id;
+}
+
+server {
+    listen 8080;
+
+    # Behind a load balancer, the visitor's address comes from there and from nobody else
+    set_real_ip_from ${TRUSTED_PROXY};
+    real_ip_header X-Forwarded-For;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    # Browsers ignore this on plain http, so it does nothing on a laptop
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Request-ID $request_id_to_send always;
+
+    location = /health {
+        access_log off;
+        return 200 "ok";
+    }
+
+    # Endpoints for the services themselves. Seen from outside, they don't exist.
+    location ~ ^/api/[a-z]+/(internal|health|metrics)(/|$) {
+        return 404;
+    }
+
+    location ~ ^/api/(identity|core|payments)/ {
+        limit_req zone=per_ip burst=60 nodelay;
+
+        set $upstream $1;
+        rewrite ^/api/[a-z]+/(.*)$ /$1 break;
+        proxy_pass http://$upstream${DNS_SUFFIX}:8000;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        # Replaces whatever the caller claims, because rate limits rely on it
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Everything else is the web app
+    location / {
+        proxy_pass http://web_app;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        # With the port, which the web app compares with the page a request came from
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /bff/ {
+        limit_req zone=per_ip burst=60 nodelay;
+
+        proxy_pass http://web_app;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# Only for the web app's server, on a port that is never published. The difference is that it
+# may say who the visitor is. Without that, all visitors would share one rate limit.
+server {
+    listen 8081;
+
+    location ~ ^/api/(identity|core|payments)/v1/ {
+        set $upstream $1;
+        rewrite ^/api/[a-z]+/(.*)$ /$1 break;
+        proxy_pass http://$upstream${DNS_SUFFIX}:8000;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 60s;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id_to_send;
+        proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        return 404;
+    }
+}

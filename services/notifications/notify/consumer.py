@@ -25,6 +25,7 @@ def make_consumer():
     consumer = Consumer(
         {
             "bootstrap.servers": settings.KAFKA_SERVERS,
+            "security.protocol": settings.KAFKA_SECURITY_PROTOCOL,
             "group.id": "notifications",
             "enable.auto.commit": False,
             "auto.offset.reset": "earliest",

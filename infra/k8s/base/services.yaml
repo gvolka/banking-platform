@@ -1,0 +1,157 @@
+# The three services with an API. Only Identity ever sees the key that signs tokens.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+  labels: { app: identity, runtime: python, part: api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: identity }
+  template:
+    metadata:
+      labels: { app: identity, service: identity }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-identity
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: identity }
+          env:
+            - { name: JWT_PRIVATE_KEY_FILE, value: /keys/private/jwt.pem }
+          volumeMounts:
+            - { name: jwt-private, mountPath: /keys/private, readOnly: true }
+      volumes:
+        - name: jwt-private
+          secret: { secretName: jwt-private }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector: { app: identity }
+  ports:
+    - port: 8000
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: identity
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: identity }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: identity
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: identity }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core
+  labels: { app: core, runtime: python, part: api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: core }
+  template:
+    metadata:
+      labels: { app: core, service: core }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-core
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: core }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+spec:
+  selector: { app: core }
+  ports:
+    - port: 8000
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: core
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: core }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: core
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: core }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  labels: { app: payments, runtime: python, part: api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: payments }
+  template:
+    metadata:
+      labels: { app: payments, service: payments }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-payments
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: payments }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+spec:
+  selector: { app: payments }
+  ports:
+    - port: 8000
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payments
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: payments }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: payments
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: payments }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

@@ -1,0 +1,154 @@
+# Work that happens without anyone asking. All of it can run twice at once without harm.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-relay
+  labels: { app: identity-relay, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: identity-relay }
+  template:
+    metadata:
+      labels: { app: identity-relay, service: identity }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-identity
+          command: ["python", "manage.py", "publish_outbox"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: identity }
+          env:
+            - { name: JWT_PRIVATE_KEY_FILE, value: /keys/private/jwt.pem }
+          volumeMounts:
+            - { name: jwt-private, mountPath: /keys/private, readOnly: true }
+      volumes:
+        - name: jwt-private
+          secret: { secretName: jwt-private }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-relay
+  labels: { app: core-relay, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: core-relay }
+  template:
+    metadata:
+      labels: { app: core-relay, service: core }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-core
+          command: ["python", "manage.py", "publish_outbox"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: core }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-relay
+  labels: { app: payments-relay, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: payments-relay }
+  template:
+    metadata:
+      labels: { app: payments-relay, service: payments }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-payments
+          command: ["python", "manage.py", "publish_outbox"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: payments }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-worker
+  labels: { app: core-worker, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: core-worker }
+  template:
+    metadata:
+      labels: { app: core-worker, service: core }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-core
+          command: ["python", "manage.py", "expire_holds", "--every", "60"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: core }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-worker
+  labels: { app: payments-worker, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: payments-worker }
+  template:
+    metadata:
+      labels: { app: payments-worker, service: payments }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-payments
+          command: ["python", "manage.py", "resume_payments", "--every", "10"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: payments }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: standing-orders
+  labels: { app: standing-orders, runtime: python, part: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: standing-orders }
+  template:
+    metadata:
+      labels: { app: standing-orders, service: payments }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-payments
+          command: ["python", "manage.py", "run_standing_orders", "--every", "60"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: payments }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+  labels: { app: notifications, runtime: python, part: worker }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: notifications }
+  template:
+    metadata:
+      labels: { app: notifications, service: notifications }
+    spec:
+      containers:
+        - name: app
+          image: ledgerly-notifications
+          command: ["python", "manage.py", "consume"]
+          envFrom:
+            - configMapRef: { name: settings }
+            - secretRef: { name: notifications }

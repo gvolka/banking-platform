@@ -148,6 +148,10 @@ services:
   gateway:
     image: nginx:1.29-alpine
     restart: unless-stopped
+    environment:
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+      DNS_SUFFIX: ""
+      TRUSTED_PROXY: 127.0.0.1
     volumes:
       - ./docker/gateway:/etc/nginx/templates:ro
     ports: ["127.0.0.1:8080:8080"]

@@ -8,7 +8,19 @@ server_tokens off;
 client_max_body_size 64k;
 
 # Looks names up as it goes, so a service can restart and come back with a new address
-resolver 127.0.0.11 valid=5s;
+resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+
+# The web app shares one token refresh between requests that arrive together, so everything
+# from the same session has to reach the same copy of it
+map $cookie_ledgerly_refresh $web_session {
+    default $cookie_ledgerly_refresh;
+    ""      $remote_addr;
+}
+upstream web_app {
+    zone web_app 64k;
+    hash $web_session consistent;
+    server web${DNS_SUFFIX}:3000 resolve;
+}
 
 map $http_x_request_id $request_id_to_send {
     default          $request_id;
@@ -18,9 +30,15 @@ map $http_x_request_id $request_id_to_send {
 server {
     listen 8080;
 
+    # Behind a load balancer, the visitor's address comes from there and from nobody else
+    set_real_ip_from ${TRUSTED_PROXY};
+    real_ip_header X-Forwarded-For;
+
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy no-referrer always;
+    # Browsers ignore this on plain http, so it does nothing on a laptop
+    add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Request-ID $request_id_to_send always;
 
     location = /health {
@@ -38,7 +56,7 @@ server {
 
         set $upstream $1;
         rewrite ^/api/[a-z]+/(.*)$ /$1 break;
-        proxy_pass http://$upstream:8000;
+        proxy_pass http://$upstream${DNS_SUFFIX}:8000;
         proxy_connect_timeout 2s;
         proxy_read_timeout 60s;
 
@@ -51,8 +69,7 @@ server {
 
     # Everything else is the web app
     location / {
-        set $web web;
-        proxy_pass http://$web:3000;
+        proxy_pass http://web_app;
         proxy_connect_timeout 2s;
         proxy_read_timeout 60s;
 
@@ -66,8 +83,7 @@ server {
     location /bff/ {
         limit_req zone=per_ip burst=60 nodelay;
 
-        set $web web;
-        proxy_pass http://$web:3000;
+        proxy_pass http://web_app;
         proxy_connect_timeout 2s;
         proxy_read_timeout 60s;
 
@@ -86,7 +102,7 @@ server {
     location ~ ^/api/(identity|core|payments)/v1/ {
         set $upstream $1;
         rewrite ^/api/[a-z]+/(.*)$ /$1 break;
-        proxy_pass http://$upstream:8000;
+        proxy_pass http://$upstream${DNS_SUFFIX}:8000;
         proxy_connect_timeout 2s;
         proxy_read_timeout 60s;
 

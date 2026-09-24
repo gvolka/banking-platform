@@ -1,0 +1,33 @@
+# The whole bank on Kubernetes: kubectl apply -k infra/k8s/base
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ledgerly
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - services.yaml
+  - workers.yaml
+  - jobs.yaml
+  - web.yaml
+  - gateway.yaml
+  - network.yaml
+configMapGenerator:
+  - name: settings
+    envs: [settings.env]
+  # A copy of docker/gateway/default.conf.template, checked in CI
+  - name: gateway
+    files: [default.conf.template]
+images:
+  # Set these to your registry and commit: kustomize edit set image ledgerly-core=<ecr>/core:<sha>
+  - { name: ledgerly-identity, newTag: "0.1.0" }
+  - { name: ledgerly-core, newTag: "0.1.0" }
+  - { name: ledgerly-payments, newTag: "0.1.0" }
+  - { name: ledgerly-notifications, newTag: "0.1.0" }
+  - { name: ledgerly-web, newTag: "0.1.0" }
+patches:
+  - path: patches/locked-down.yaml
+    target: { kind: Deployment }
+  - path: patches/python.yaml
+    target: { kind: Deployment, labelSelector: runtime=python }
+  - path: patches/api.yaml
+    target: { kind: Deployment, labelSelector: part=api }
