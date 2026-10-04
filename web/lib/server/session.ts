@@ -18,7 +18,7 @@ const options = { httpOnly: true, secure: SECURE, sameSite: "strict", path: "/" 
 export async function saveTokens(tokens: { access: string; refresh?: string }) {
   const jar = await cookies();
   jar.set(ACCESS_COOKIE, tokens.access, { ...options, maxAge: DAY });
-  if (tokens.refresh) jar.set(REFRESH_COOKIE, tokens.refresh, { ...options, maxAge: 30 * DAY });
+  if (tokens.refresh) jar.set(REFRESH_COOKIE, tokens.refresh, { ...options, maxAge: 7 * DAY });
   jar.delete(MFA_COOKIE);
 }
 
