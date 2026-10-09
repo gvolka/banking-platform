@@ -7,6 +7,11 @@ the database itself keeps balanced, payments that are safe to retry, and events 
 It's a portfolio project. It isn't a real bank, and it must not hold real money or real people's
 details.
 
+![The accounts page](docs/images/home.png)
+
+**[Watch the one-minute demo](docs/demo.mp4)**: a payment that loses its connection and still only
+goes out once, the same payment traced through every service, and staff reversing it.
+
 ## Try it
 
 You need Docker.
@@ -61,6 +66,8 @@ Every service has its own Postgres database and user. Redis holds rate limits an
 | [infra/](infra) | Kubernetes and Terraform for AWS. Valid, but never deployed |
 | [docs/](docs) | Design decisions, security checklist, data policy |
 
+![The staff console](docs/images/staff.png)
+
 ## Design decisions
 
 Each one is a page, with what it costs:
@@ -96,8 +103,8 @@ docker compose exec core python manage.py reconcile
 
 ## Tests
 
-- **244 Python tests** against a real Postgres. Some make up thousands of random entries and check that
-  the ledger always balances, others race payments against each other.
+- **244 Python tests** against a real Postgres. Some make up random entries and check that the
+  ledger always balances, others race payments against each other.
 - **7 browser tests** against the whole bank. One cuts the connection halfway through a payment and
   checks it was only paid once.
 
@@ -106,8 +113,9 @@ uv sync --all-packages
 cd web && npm ci && npx playwright install chromium && npm run e2e
 ```
 
-The Python tests need a few settings, which are in [the CI file](.github/workflows/ci.yml). To run the
-browser tests more than once a minute, start the bank with `THROTTLE_SCALE=20`.
+The Python tests need a few settings, which are in [the CI file](.github/workflows/ci.yml). The
+browser tests sign up many people from one address, so start the bank with `THROTTLE_SCALE=20` for
+them, or the login limits will stop them.
 
 ## See inside
 
@@ -117,6 +125,8 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --wa
 
 Then open <http://localhost:3300>. The dashboard says whether the books balance and which payments are
 stuck. Every payment can be followed from the first request to the email, across Kafka.
+
+![One payment, traced through payments and core](docs/images/trace.png)
 
 ## What's missing
 
