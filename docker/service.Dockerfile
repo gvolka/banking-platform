@@ -1,5 +1,5 @@
 # One image recipe for every Python service: docker build --build-arg SERVICE=core .
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.1 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /src
@@ -7,7 +7,7 @@ ARG SERVICE
 COPY . .
 RUN uv sync --frozen --no-dev --no-editable --package ledgerly-${SERVICE}
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 ARG SERVICE
 # Nothing gets installed in here, and pip brings old libraries of its own
 RUN pip uninstall -y pip && useradd --uid 10001 --no-create-home app
