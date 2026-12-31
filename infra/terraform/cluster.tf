@@ -41,7 +41,7 @@ module "eks" {
 # Makes a load balancer for the Ingress
 module "load_balancer_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
-  version = "2.9.0"
+  version = "2.12.0"
 
   name                            = "${var.name}-load-balancer"
   attach_aws_lb_controller_policy = true
@@ -57,7 +57,7 @@ module "load_balancer_identity" {
 # Copies our secrets, and only ours, from Secrets Manager into the cluster
 module "secrets_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
-  version = "2.9.0"
+  version = "2.12.0"
 
   name                                  = "${var.name}-external-secrets"
   attach_external_secrets_policy        = true
