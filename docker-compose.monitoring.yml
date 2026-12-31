@@ -19,7 +19,7 @@ services:
       - ./docker/monitoring/tempo.yml:/etc/tempo.yml:ro
 
   prometheus:
-    image: prom/prometheus:v3.7.3
+    image: prom/prometheus:v3.17.0
     volumes:
       - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./docker/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
